@@ -17,10 +17,10 @@
                 </div>
             </div>
 
-            <!-- 2. Student Interns -->
+            <!-- 2. Students -->
             <div class="p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-[#059669]/40 transition-colors">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Student Interns</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Students</span>
                     <div class="w-10 h-10 rounded-xl bg-[#D1FAE5] text-[#059669] border border-[#A7F3D0]/60 flex items-center justify-center">
                         <i class="fa-solid fa-graduation-cap w-4.5 h-4.5"></i>
                     </div>

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\CompanyProfile;
 use App\Models\StudentProfile;
 use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -37,7 +40,20 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt($credentials)) {
+        $throttleKey = Str::transliterate(Str::lower($credentials['email']) . '|' . $request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()->withErrors([
+                'email' => "Too many login attempts. Please try again in {$seconds} seconds.",
+            ])->onlyInput('email');
+        }
+
+        $remember = $request->boolean('remember');
+
+        if (Auth::attempt($credentials, $remember)) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             $user = Auth::user();
@@ -49,11 +65,13 @@ class AuthController extends Controller
 
                 return back()->withErrors([
                     'email' => 'Your account is currently inactive or pending approval. Please contact the administrator.',
-                ]);
+                ])->onlyInput('email');
             }
 
             return $this->redirectByRole($user)->with('success', "Welcome back, {$user->name}!");
         }
+
+        RateLimiter::hit($throttleKey, 60);
 
         return back()->withErrors([
             'email' => 'The provided credentials do not match our records.',
@@ -79,14 +97,18 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'contact_person' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', 'in:student,company'],
         ]);
 
         $role = $validated['role'];
+        $contactPerson = filled($validated['contact_person'] ?? null)
+            ? trim($validated['contact_person'])
+            : $validated['name'];
 
-        $user = DB::transaction(function () use ($validated, $role) {
+        $user = DB::transaction(function () use ($validated, $role, $contactPerson) {
             $newUser = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -103,7 +125,7 @@ class AuthController extends Controller
                 CompanyProfile::create([
                     'user_id' => $newUser->id,
                     'company_name' => $validated['name'],
-                    'contact_person' => $validated['name'],
+                    'contact_person' => $contactPerson,
                     'verification_status' => 'pending',
                 ]);
 
@@ -129,7 +151,83 @@ class AuthController extends Controller
 
         $targetRoute = $role === 'student' ? route('student.profile') : route('company.profile');
 
-        return redirect($targetRoute)->with('success', "Welcome to Internship Management System, {$user->name}! Please complete your profile information below.");
+        return redirect($targetRoute)->with('success', "Welcome to Job Management System, {$user->name}! Please complete your profile information below.");
+    }
+
+    /**
+     * Show the forgot password form.
+     */
+    public function showForgotPassword(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return $this->redirectByRole(Auth::user());
+        }
+
+        return view('auth.forgot-password');
+    }
+
+    /**
+     * Send a password reset link to the user's email address.
+     */
+    public function sendResetLink(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $status = Password::sendResetLink($request->only('email'));
+
+        if ($status === Password::RESET_LINK_SENT) {
+            return back()->with('status', __($status));
+        }
+
+        return back()->withErrors(['email' => __($status)])->onlyInput('email');
+    }
+
+    /**
+     * Show the reset password form.
+     */
+    public function showResetPassword(Request $request, string $token): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return $this->redirectByRole(Auth::user());
+        }
+
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    /**
+     * Reset the user's password.
+     */
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                ])->setRememberToken(Str::random(60));
+
+                $user->save();
+
+                event(new PasswordReset($user));
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return redirect()->route('login')->with('status', __($status));
+        }
+
+        return back()->withErrors(['email' => __($status)])->onlyInput('email');
     }
 
     /**

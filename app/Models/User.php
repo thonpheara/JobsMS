@@ -196,9 +196,9 @@ class User extends Authenticatable
     public function getRoleLabelAttribute(): string
     {
         return match($this->role) {
-            'admin' => 'University Admin',
-            'company' => 'Host Company',
-            default => 'Student Intern',
+            'admin' => 'Administrator',
+            'company' => 'Company',
+            default => 'Student',
         };
     }
 }

@@ -25,7 +25,7 @@ class UserProfileAvatarTest extends TestCase
 
         $this->assertEquals('JD', $user->initials);
         $this->assertEquals('Johnathan Doe', $user->display_name);
-        $this->assertEquals('Student Intern', $user->role_label);
+        $this->assertEquals('Student', $user->role_label);
         $this->assertNull($user->avatar_url);
         $this->assertFalse($user->has_avatar);
 
@@ -140,7 +140,7 @@ class UserProfileAvatarTest extends TestCase
         $response = $this->actingAs($student)->get(route('student.dashboard'));
         $response->assertStatus(200);
         $response->assertSee('Sophea Sok');
-        $response->assertSee('Student Intern');
+        $response->assertSee('Student');
         $response->assertSee('Profile');
         $response->assertSee('Sign out');
     }

@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Models\CompanyProfile;
 use App\Models\StudentProfile;
 use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Str;
 
 class AuthApiController extends BaseApiController
 {
@@ -30,11 +33,27 @@ class AuthApiController extends BaseApiController
             return $this->sendError('Validation failed', $validator->errors(), 422);
         }
 
+        $throttleKey = 'api-login:' . Str::transliterate(Str::lower($request->email) . '|' . $request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return $this->sendError(
+                "Too many login attempts. Please try again in {$seconds} seconds.",
+                ['retry_after' => $seconds],
+                429
+            );
+        }
+
         $user = User::where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
+            RateLimiter::hit($throttleKey, 60);
+
             return $this->sendError('Invalid email or password credentials.', [], 401);
         }
+
+        RateLimiter::clear($throttleKey);
 
         if ($user->status !== 'active') {
             return $this->sendError('Your account is currently inactive or pending approval. Please contact administration.', [], 403);
@@ -64,6 +83,7 @@ class AuthApiController extends BaseApiController
     {
         $validator = Validator::make($request->all(), [
             'name'                  => ['required', 'string', 'max:255'],
+            'contact_person'        => ['nullable', 'string', 'max:255'],
             'email'                 => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password'              => ['required', 'string', 'min:8', 'confirmed'],
             'role'                  => ['required', 'in:student,company'],
@@ -81,8 +101,11 @@ class AuthApiController extends BaseApiController
         }
 
         $role = $request->role;
+        $contactPerson = filled($request->contact_person)
+            ? trim($request->contact_person)
+            : $request->name;
 
-        $user = DB::transaction(function () use ($request, $role) {
+        $user = DB::transaction(function () use ($request, $role, $contactPerson) {
             $newUser = User::create([
                 'name'     => $request->name,
                 'email'    => $request->email,
@@ -102,7 +125,7 @@ class AuthApiController extends BaseApiController
                 CompanyProfile::create([
                     'user_id'             => $newUser->id,
                     'company_name'        => $request->company_name ?: $request->name,
-                    'contact_person'      => $request->name,
+                    'contact_person'      => $contactPerson,
                     'contact_phone'       => $request->phone,
                     'industry'            => $request->industry,
                     'verification_status' => 'pending',
@@ -138,6 +161,80 @@ class AuthApiController extends BaseApiController
             'token_type' => 'Bearer',
             'user'       => $user,
         ], 'Account registered successfully.', 201);
+    }
+
+    /**
+     * Send a password reset link email to the user.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => ['required', 'email'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation failed', $validator->errors(), 422);
+        }
+
+        $throttleKey = 'api-forgot:' . Str::transliterate(Str::lower($request->email) . '|' . $request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return $this->sendError(
+                "Too many reset requests. Please try again in {$seconds} seconds.",
+                ['retry_after' => $seconds],
+                429
+            );
+        }
+
+        RateLimiter::hit($throttleKey, 60);
+
+        $status = Password::sendResetLink($request->only('email'));
+
+        if ($status === Password::RESET_LINK_SENT) {
+            return $this->sendResponse(null, __($status));
+        }
+
+        return $this->sendError(__($status), ['email' => [__($status)]], 422);
+    }
+
+    /**
+     * Reset the user's password using a valid reset token.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'token'    => ['required', 'string'],
+            'email'    => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation failed', $validator->errors(), 422);
+        }
+
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                ])->setRememberToken(Str::random(60));
+
+                $user->save();
+
+                // Revoke existing API tokens after password reset for security
+                $user->tokens()->delete();
+
+                event(new PasswordReset($user));
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return $this->sendResponse(null, __($status));
+        }
+
+        return $this->sendError(__($status), ['email' => [__($status)]], 422);
     }
 
     /**

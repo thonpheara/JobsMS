@@ -7,9 +7,10 @@
                 <h2 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900">Welcome, {{ Auth::user()->name }}!</h2>
                 <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Manage your job &amp; internship search, track applications, and respond to interview invitations.</p>
             </div>
-            <a href="{{ route('student.posts.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition-colors shadow-xs self-start sm:self-auto shrink-0">
-                <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                <span>Find Jobs &amp; Internships</span>
+            <a href="{{ route('student.bookmarks.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:border-rose-300 hover:text-rose-600 hover:bg-rose-50/40 transition-colors shadow-xs self-start sm:self-auto shrink-0">
+                <i class="fa-solid fa-heart text-rose-500 text-xs"></i>
+                <span>Saved Jobs</span>
+                <span id="dashboard-saved-count" class="px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-extrabold border border-rose-200/80">{{ $savedJobsCount ?? 0 }}</span>
             </a>
         </div>
 
@@ -51,16 +52,24 @@
                         Manage in Applications &rarr;
                     </a>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                @php
+                    $ivCount = $upcomingInterviews->count();
+                    $ivGridClass = match (true) {
+                        $ivCount === 1 => 'grid-cols-1',
+                        $ivCount === 2 => 'grid-cols-1 md:grid-cols-2',
+                        default        => 'grid-cols-1 md:grid-cols-3',
+                    };
+                @endphp
+                <div class="grid {{ $ivGridClass }} gap-2.5">
                     @foreach($upcomingInterviews as $interview)
                         @php
                             $ivPost = $interview->application->internshipPost;
                             $ivCompany = $ivPost?->companyProfile;
                             $isOnline = $interview->meeting_type === 'online';
                         @endphp
-                        <div class="p-3 rounded-xl bg-white border border-indigo-100 flex flex-col justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="flex items-center justify-between gap-2">
+                        <div class="p-3.5 rounded-xl bg-white border border-indigo-100 flex {{ $ivCount === 1 ? 'flex-col sm:flex-row sm:items-center' : 'flex-col' }} justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center {{ $ivCount === 1 ? 'gap-2.5 flex-wrap' : 'justify-between gap-2' }}">
                                     <span class="text-xs font-bold text-slate-900 truncate">{{ $ivPost?->title ?? 'Interview' }}</span>
                                     @if($interview->status === 'confirmed' || $interview->confirmed_by_student)
                                         <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold shrink-0">Confirmed</span>
@@ -71,29 +80,35 @@
                                     @endif
                                 </div>
                                 <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ $ivCompany?->company_name }}</p>
-                                <div class="flex items-center gap-2 text-[11px] text-slate-600 mt-1.5 font-medium">
+                                <div class="flex items-center gap-2 flex-wrap text-[11px] text-slate-600 mt-1.5 font-medium">
                                     <span class="flex items-center gap-1">
                                         <i class="fa-regular fa-clock text-indigo-500"></i>
                                         {{ \Carbon\Carbon::parse($interview->scheduled_at)->format('M d, h:i A') }}
                                     </span>
                                     <span class="text-slate-300">•</span>
                                     <span class="truncate">{{ $isOnline ? 'Online Video' : 'In-Person' }}</span>
+                                    @if($ivCount === 1 && !$isOnline && $interview->location_or_link)
+                                        <span class="text-slate-300">•</span>
+                                        <span class="truncate text-slate-500">
+                                            <i class="fa-solid fa-location-dot text-indigo-400 mr-1"></i>{{ $interview->location_or_link }}
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                            <div class="flex items-center gap-2 {{ $ivCount === 1 ? 'sm:pt-0 sm:border-t-0 sm:shrink-0' : '' }} pt-1.5 border-t border-slate-100">
                                 @if($interview->status === 'scheduled' && !$interview->confirmed_by_student)
-                                    <form action="{{ route('student.interviews.confirm', $interview) }}" method="POST" class="flex-1">
+                                    <form action="{{ route('student.interviews.confirm', $interview) }}" method="POST" class="{{ $ivCount === 1 ? '' : 'flex-1' }}">
                                         @csrf
-                                        <button type="submit" class="w-full py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors cursor-pointer">
+                                        <button type="submit" class="w-full py-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap">
                                             Confirm Attendance
                                         </button>
                                     </form>
                                 @elseif($isOnline && $interview->location_or_link)
-                                    <a href="{{ $interview->location_or_link }}" target="_blank" class="flex-1 text-center py-1.5 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition-colors">
+                                    <a href="{{ $interview->location_or_link }}" target="_blank" class="{{ $ivCount === 1 ? '' : 'flex-1' }} text-center py-1.5 px-3.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition-colors whitespace-nowrap">
                                         <i class="fa-solid fa-video mr-1"></i> Join Call
                                     </a>
                                 @else
-                                    <a href="{{ route('student.applications.index') }}" class="flex-1 text-center py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors">
+                                    <a href="{{ route('student.applications.index', ['tab' => 'interviews']) }}" class="{{ $ivCount === 1 ? '' : 'flex-1' }} text-center py-1.5 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors whitespace-nowrap">
                                         View Details
                                     </a>
                                 @endif
@@ -121,7 +136,7 @@
             </a>
 
             <!-- 2. Under Review / Pending -->
-            <a href="{{ route('student.applications.index') }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-amber-400/70 hover:shadow-sm transition-all group">
+            <a href="{{ route('student.applications.index', ['tab' => 'in_review']) }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-amber-400/70 hover:shadow-sm transition-all group">
                 <div class="flex items-center justify-between">
                     <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">Under Review</span>
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -135,7 +150,7 @@
             </a>
 
             <!-- 3. Shortlisted & Interviews -->
-            <a href="{{ route('student.applications.index') }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-indigo-400/60 hover:shadow-sm transition-all group">
+            <a href="{{ route('student.applications.index', ['tab' => 'interviews']) }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-indigo-400/60 hover:shadow-sm transition-all group">
                 <div class="flex items-center justify-between">
                     <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 truncate mr-1">Interviews &amp; Shortlisted</span>
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -149,7 +164,7 @@
             </a>
 
             <!-- 4. Offers Accepted -->
-            <a href="{{ route('student.applications.index') }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-[#059669]/50 hover:shadow-sm transition-all group">
+            <a href="{{ route('student.applications.index', ['tab' => 'accepted']) }}" class="block p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E7EB] shadow-xs hover:border-[#059669]/50 hover:shadow-sm transition-all group">
                 <div class="flex items-center justify-between">
                     <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">Offers Accepted</span>
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -229,17 +244,22 @@
                                         </span>
                                     </div>
                                 @else
-                                    <div class="pl-12 flex items-center gap-1.5" title="Stage: {{ ucfirst(str_replace('_', ' ', $app->status)) }}">
-                                        @foreach(['Applied', 'Review', 'Shortlist', 'Interview', 'Offer'] as $idx => $stepLabel)
+                                    @php
+                                        $stepLabels = ['Applied', 'Review', 'Shortlist', 'Interview', 'Offer'];
+                                        $activeIndex = $currentStepIndex !== false ? $currentStepIndex : 0;
+                                        $activeLabel = $stepLabels[$activeIndex] ?? 'Applied';
+                                    @endphp
+                                    <div class="pl-12 flex items-center gap-1.5" title="Stage: {{ $activeLabel }} (Step {{ $activeIndex + 1 }}/5)">
+                                        @foreach($stepLabels as $idx => $stepLabel)
                                             @php
-                                                $reached = $currentStepIndex !== false && $idx <= $currentStepIndex;
+                                                $reached = $idx <= $activeIndex;
                                             @endphp
-                                            <div class="flex-1 flex flex-col gap-0.5">
+                                            <div class="flex-1 flex flex-col gap-0.5" title="{{ $stepLabel }}">
                                                 <div class="h-1 rounded-full transition-colors {{ $reached ? 'bg-[#059669]' : 'bg-slate-200' }}"></div>
                                             </div>
                                         @endforeach
-                                        <span class="text-[10px] font-semibold text-slate-400 shrink-0 ml-1">
-                                            Step {{ $currentStepIndex !== false ? ($currentStepIndex + 1) : 1 }}/5
+                                        <span class="text-[10px] font-semibold text-slate-500 shrink-0 ml-1">
+                                            {{ $activeLabel }} • {{ $activeIndex + 1 }}/5
                                         </span>
                                     </div>
                                 @endif
@@ -249,11 +269,11 @@
 
                     <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                         <span class="flex items-center gap-1.5">
-                            <i class="fa-regular fa-lightbulb text-amber-500"></i>
-                            <span>Click the chat icon to message recruiters directly.</span>
+                            <i class="fa-solid fa-wand-magic-sparkles text-emerald-500"></i>
+                            <span>Matches based on your profile major &amp; skills.</span>
                         </span>
-                        <a href="{{ route('student.applications.index') }}" class="font-semibold text-[#059669] hover:underline shrink-0">
-                            Full Timeline &rarr;
+                        <a href="{{ route('student.profile') }}" class="font-semibold text-[#059669] hover:underline shrink-0">
+                            Update Skills &rarr;
                         </a>
                     </div>
                 @else
@@ -335,6 +355,41 @@
                                             <span>{{ $post->location }}</span>
                                         </p>
                                     </div>
+                                    <button type="button"
+                                            x-data="{
+                                                saved: {{ in_array($post->id, $bookmarkedPostIds ?? [], true) ? 'true' : 'false' }},
+                                                busy: false,
+                                                async toggle() {
+                                                    if (this.busy) return;
+                                                    this.busy = true;
+                                                    try {
+                                                        const res = await fetch('{{ route('student.posts.bookmark', $post) }}', {
+                                                            method: 'POST',
+                                                            headers: {
+                                                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                                                                'Accept': 'application/json'
+                                                            }
+                                                        });
+                                                        if (res.ok) {
+                                                            const data = await res.json();
+                                                            this.saved = !!data.bookmarked;
+                                                            const dashBadge = document.getElementById('dashboard-saved-count');
+                                                            if (dashBadge && typeof data.bookmark_count !== 'undefined') {
+                                                                dashBadge.textContent = data.bookmark_count;
+                                                            }
+                                                        }
+                                                    } finally {
+                                                        this.busy = false;
+                                                    }
+                                                }
+                                            }"
+                                            @click="toggle()"
+                                            :disabled="busy"
+                                            :title="saved ? 'Remove from Saved Jobs' : 'Save Job'"
+                                            :class="saved ? 'text-rose-500 bg-rose-50 border-rose-200' : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50/60 border-slate-200/80'"
+                                            class="w-8 h-8 rounded-lg border flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-60">
+                                        <i :class="saved ? 'fa-solid fa-heart' : 'fa-regular fa-heart'" class="text-xs"></i>
+                                    </button>
                                 </div>
 
                                 {{-- Opportunity Type, Work Mode & Smart Match Badges --}}
@@ -403,11 +458,11 @@
 
                     <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                         <span class="flex items-center gap-1.5">
-                            <i class="fa-regular fa-lightbulb text-amber-500"></i>
-                            <span>Click the chat icon to message recruiters directly.</span>
+                            <i class="fa-solid fa-wand-magic-sparkles text-emerald-500"></i>
+                            <span>Matches based on your profile major &amp; skills.</span>
                         </span>
-                        <a href="{{ route('student.applications.index') }}" class="font-semibold text-[#059669] hover:underline shrink-0">
-                            Full Timeline &rarr;
+                        <a href="{{ route('student.profile') }}" class="font-semibold text-[#059669] hover:underline shrink-0">
+                            Update Skills &rarr;
                         </a>
                     </div>
                 @else

@@ -293,7 +293,7 @@
         @if ($role === 'student')
             <a href="{{ route('student.posts.index') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857] shadow-xs transition-all">
                 <i class="fa-solid fa-magnifying-glass w-3.5 h-3.5"></i>
-                <span class="hidden md:inline">Find Internships</span>
+                <span class="hidden md:inline">Find Jobs</span>
             </a>
         @elseif ($role === 'company')
             <a href="{{ route('company.posts.index', ['create' => 1]) }}" 
@@ -394,6 +394,10 @@
                         <a href="{{ route('student.applications.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
                             <i class="fa-solid fa-file-circle-check w-4 text-gray-400"></i>
                             <span>My Applications</span>
+                        </a>
+                        <a href="{{ route('student.bookmarks.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
+                            <i class="fa-solid fa-heart w-4 text-gray-400"></i>
+                            <span>Saved Jobs</span>
                         </a>
                         <a href="{{ route('student.messages.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
                             <i class="fa-solid fa-comment-dots w-4 text-gray-400"></i>

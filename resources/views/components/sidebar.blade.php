@@ -3,9 +3,9 @@
     $role = $user?->role ?? 'student';
 
     $roleLabel = match($role) {
-        'admin' => 'University Admin',
-        'company' => 'Host Company',
-        default => 'Student Intern',
+        'admin' => 'Administrator',
+        'company' => 'Company',
+        default => 'Student',
     };
 
     $activeClass = 'bg-[#059669] text-white font-semibold shadow-xs';

@@ -404,11 +404,23 @@ class CompanyApiController extends BaseApiController
             'stipend'              => ['nullable', 'numeric', 'min:0'],
             'salary_max'           => ['nullable', 'numeric', 'min:0'],
             'is_stipend_disclosed' => ['nullable', 'boolean'],
-            'status'               => ['nullable', 'in:pending,approved,closed,draft'],
+            'status'               => ['nullable', 'in:pending,pending_approval,approved,closed,draft'],
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation failed', $validator->errors(), 422);
+        }
+
+        // Strict Slot Cap: cannot reduce slots below already-accepted candidates
+        if ($request->filled('slots')) {
+            $acceptedCount = $post->applications()->where('status', 'accepted')->count();
+            if ((int) $request->slots < $acceptedCount) {
+                return $this->sendError(
+                    "Open slots cannot be lower than already accepted candidates ({$acceptedCount}).",
+                    ['slots' => ["Must be at least {$acceptedCount}."]],
+                    422
+                );
+            }
         }
 
         $data = $request->only([
@@ -424,14 +436,37 @@ class CompanyApiController extends BaseApiController
             $data['duration_weeks'] = null;
         }
 
-        // Security check: company cannot approve own post
-        if ($request->filled('status') && in_array($request->status, ['draft', 'closed'], true)) {
-            $data['status'] = $request->status;
+        // Security check: company cannot self-approve, but CAN resubmit draft/rejected posts for approval
+        $resubmitting = false;
+        if ($request->filled('status')) {
+            if (in_array($request->status, ['draft', 'closed'], true)) {
+                $data['status'] = $request->status;
+            } elseif (in_array($request->status, ['pending', 'pending_approval'], true)
+                && in_array($post->status, ['draft', 'rejected'], true)) {
+                $data['status'] = 'pending_approval';
+                $data['rejection_reason'] = null;
+                $resubmitting = true;
+            }
         }
 
         $post->update($data);
 
-        return $this->sendResponse($post->fresh(), 'Post updated successfully.');
+        if ($resubmitting) {
+            $admins = User::where('role', 'admin')->get();
+            foreach ($admins as $admin) {
+                $admin->notify(new AppNotification(
+                    title: 'Listing Submitted for Review',
+                    message: "{$company->company_name} submitted '{$post->title}' for review.",
+                    actionUrl: route('admin.approvals.index'),
+                    icon: 'fa-solid fa-briefcase',
+                    color: 'blue'
+                ));
+            }
+        }
+
+        return $this->sendResponse($post->fresh(), $resubmitting
+            ? 'Post saved and submitted for admin review.'
+            : 'Post updated successfully.');
     }
 
     /**
@@ -601,6 +636,24 @@ class CompanyApiController extends BaseApiController
             return $this->sendError('Validation failed', $validator->errors(), 422);
         }
 
+        // Strict Slot Cap: prevent accepting more candidates than the posting's available slots
+        if ($request->status === 'accepted' && $application->status !== 'accepted') {
+            $post = $application->internshipPost;
+            $maxSlots = max(1, (int) ($post?->slots ?? 1));
+            $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
+                ->where('status', 'accepted')
+                ->count();
+
+            if ($acceptedCount >= $maxSlots) {
+                $postTitle = $post?->title ?? 'this posting';
+                return $this->sendError(
+                    "All slots for '{$postTitle}' are already filled ({$acceptedCount}/{$maxSlots}). Increase slots in Edit Posting to accept more candidates.",
+                    ['slots' => ['All slots for this posting are already filled.']],
+                    422
+                );
+            }
+        }
+
         $application->update([
             'status'        => $request->status,
             'company_notes' => $request->has('company_notes') ? $request->company_notes : $application->company_notes,
@@ -740,8 +793,25 @@ class CompanyApiController extends BaseApiController
 
         $newStatus = $request->input('status');
         $updatedCount = 0;
+        $skippedFullCount = 0;
+        $acceptedCountByPost = [];
 
         foreach ($applications as $application) {
+            if ($newStatus === 'accepted' && $application->status !== 'accepted') {
+                $pid = $application->internship_post_id;
+                if (!isset($acceptedCountByPost[$pid])) {
+                    $acceptedCountByPost[$pid] = Application::where('internship_post_id', $pid)
+                        ->where('status', 'accepted')
+                        ->count();
+                }
+                $maxSlots = max(1, (int) ($application->internshipPost?->slots ?? 1));
+                if ($acceptedCountByPost[$pid] >= $maxSlots) {
+                    $skippedFullCount++;
+                    continue;
+                }
+                $acceptedCountByPost[$pid]++;
+            }
+
             $application->update([
                 'status'      => $newStatus,
                 'reviewed_at' => now(),
@@ -765,10 +835,24 @@ class CompanyApiController extends BaseApiController
             }
         }
 
+        if ($updatedCount === 0 && $skippedFullCount > 0) {
+            return $this->sendError(
+                'All slots for the selected posting(s) are already filled. Increase slots in Edit Posting to accept more candidates.',
+                ['slots' => ['Posting slots are full.']],
+                422
+            );
+        }
+
+        $message = "{$updatedCount} application(s) updated to {$newStatus}.";
+        if ($skippedFullCount > 0) {
+            $message .= " {$skippedFullCount} skipped because posting slots are full.";
+        }
+
         return $this->sendResponse([
             'updated_count' => $updatedCount,
+            'skipped_full'  => $skippedFullCount,
             'status'        => $newStatus,
-        ], "{$updatedCount} application(s) updated to {$newStatus}.");
+        ], $message);
     }
 
     /**

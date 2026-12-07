@@ -107,12 +107,16 @@ class StudentDashboardController extends Controller
             $recommendedPosts = $recommendedPosts->concat($fallbackPosts);
         }
 
-        $savedJobsCount = $student ? $student->bookmarks()->count() : 0;
+        $bookmarkedPostIds = $student
+            ? $student->bookmarks()->pluck('internship_post_id')->all()
+            : [];
+        $savedJobsCount = count($bookmarkedPostIds);
 
         $upcomingInterviews = $student
             ? Interview::with(['application.internshipPost.companyProfile'])
                 ->whereHas('application', fn ($q) => $q->where('student_profile_id', $student->id))
                 ->whereIn('status', ['scheduled', 'confirmed', 'reschedule_requested'])
+                ->where('scheduled_at', '>=', now()->subHours(2))
                 ->orderBy('scheduled_at', 'asc')
                 ->take(3)
                 ->get()
@@ -137,6 +141,7 @@ class StudentDashboardController extends Controller
             'recommendedPosts',
             'upcomingInterviews',
             'savedJobsCount',
+            'bookmarkedPostIds',
             'readiness'
         ));
     }

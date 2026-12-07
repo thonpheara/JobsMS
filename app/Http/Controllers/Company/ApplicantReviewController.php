@@ -177,6 +177,24 @@ class ApplicantReviewController extends Controller
             'company_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        // Strict Slot Cap: prevent accepting more candidates than the posting's available slots
+        if ($validated['status'] === 'accepted' && $application->status !== 'accepted') {
+            $post = $application->internshipPost;
+            $maxSlots = max(1, (int) ($post?->slots ?? 1));
+            $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
+                ->where('status', 'accepted')
+                ->count();
+
+            if ($acceptedCount >= $maxSlots) {
+                $postTitle = $post?->title ?? 'this posting';
+                $msg = "All slots for '{$postTitle}' are already filled ({$acceptedCount}/{$maxSlots}). Increase slots in Edit Posting to accept more candidates.";
+                if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return back()->with('error', $msg);
+            }
+        }
+
         $application->update([
             'status' => $validated['status'],
             'company_notes' => array_key_exists('company_notes', $validated) ? $validated['company_notes'] : $application->company_notes,
@@ -221,10 +239,27 @@ class ApplicantReviewController extends Controller
 
         $statusLabel = ucfirst(str_replace('_', ' ', $validated['status']));
         $updatedCount = 0;
+        $skippedFullCount = 0;
+        $acceptedCountByPost = [];
 
         foreach ($applications as $application) {
             if ($application->status === 'withdrawn') {
                 continue;
+            }
+
+            if ($validated['status'] === 'accepted' && $application->status !== 'accepted') {
+                $pid = $application->internship_post_id;
+                if (!isset($acceptedCountByPost[$pid])) {
+                    $acceptedCountByPost[$pid] = Application::where('internship_post_id', $pid)
+                        ->where('status', 'accepted')
+                        ->count();
+                }
+                $maxSlots = max(1, (int) ($application->internshipPost?->slots ?? 1));
+                if ($acceptedCountByPost[$pid] >= $maxSlots) {
+                    $skippedFullCount++;
+                    continue;
+                }
+                $acceptedCountByPost[$pid]++;
             }
 
             $application->update([
@@ -237,7 +272,9 @@ class ApplicantReviewController extends Controller
         }
 
         if ($updatedCount === 0) {
-            $msg = 'No eligible applications were updated (withdrawn applications cannot be modified).';
+            $msg = $skippedFullCount > 0
+                ? 'All slots for the selected posting(s) are already filled. Increase slots in Edit Posting to accept more candidates.'
+                : 'No eligible applications were updated (withdrawn applications cannot be modified).';
             if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
@@ -245,11 +282,15 @@ class ApplicantReviewController extends Controller
         }
 
         $msg = "Updated {$updatedCount} " . ($updatedCount === 1 ? 'candidate' : 'candidates') . " to {$statusLabel}.";
+        if ($skippedFullCount > 0) {
+            $msg .= " {$skippedFullCount} skipped because posting slots are full.";
+        }
         if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $msg,
                 'updated_count' => $updatedCount,
+                'skipped_full' => $skippedFullCount,
                 'status' => $validated['status'],
             ]);
         }

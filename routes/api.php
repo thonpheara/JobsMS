@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| API Routes for Android Mobile Application (Java / Kotlin / Retrofit)
+| API Routes for Android Mobile Application (Java / Retrofit)
 |--------------------------------------------------------------------------
 |
 | All routes in this file are automatically prefixed with "/api" and
@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthApiController::class, 'login'])->name('api.auth.login');
     Route::post('/register', [AuthApiController::class, 'register'])->name('api.auth.register');
+    Route::post('/forgot-password', [AuthApiController::class, 'forgotPassword'])->name('api.auth.forgot_password');
+    Route::post('/reset-password', [AuthApiController::class, 'resetPassword'])->name('api.auth.reset_password');
 });
 
 // Protected API Routes requiring Sanctum Bearer Token
