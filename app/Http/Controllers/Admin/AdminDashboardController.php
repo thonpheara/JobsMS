@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\CompanyProfile;
 use App\Models\InternshipPost;
-use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\View\View;
 
@@ -26,6 +25,13 @@ class AdminDashboardController extends Controller
             'pending_posts'     => InternshipPost::where('status', 'pending_approval')->count(),
             'total_placements'  => Application::where('status', 'accepted')->count(),
         ];
+
+        // Companies needing admin verification
+        $pendingCompanies = CompanyProfile::with('user')
+            ->where('verification_status', 'pending')
+            ->latest()
+            ->take(5)
+            ->get();
 
         // Posts needing admin review
         $pendingPosts = InternshipPost::with('companyProfile')
@@ -51,17 +57,24 @@ class AdminDashboardController extends Controller
             ],
         ];
 
-        $applications = Application::select(['id', 'status', 'created_at'])
-            ->whereYear('created_at', '>=', $lastYear)
+        $applications = Application::select(['id', 'status', 'applied_at', 'created_at'])
+            ->where(function ($query) use ($lastYear) {
+                $query->whereYear('applied_at', '>=', $lastYear)
+                    ->orWhere(function ($fallback) use ($lastYear) {
+                        $fallback->whereNull('applied_at')
+                            ->whereYear('created_at', '>=', $lastYear);
+                    });
+            })
             ->get();
 
         foreach ($applications as $app) {
-            if (!$app->created_at) {
+            $date = $app->applied_at ?? $app->created_at;
+            if (!$date) {
                 continue;
             }
 
-            $appYear = (int) $app->created_at->format('Y');
-            $monthIndex = ((int) $app->created_at->format('n')) - 1;
+            $appYear = (int) $date->format('Y');
+            $monthIndex = ((int) $date->format('n')) - 1;
 
             if ($appYear === $currentYear && $monthIndex >= 0 && $monthIndex < 12) {
                 $chartData['thisYear']['applied'][$monthIndex]++;
@@ -91,7 +104,7 @@ class AdminDashboardController extends Controller
         $placementRate = $totalApplications > 0 ? round(($acceptedCount / $totalApplications) * 100, 1) : 0;
 
         $donutData = [
-            'labels' => ['Accepted', 'Under Review', 'Interviewed', 'Rejected'],
+            'labels' => ['Accepted', 'In Review', 'Interviewed', 'Rejected / Withdrawn'],
             'data'   => [$acceptedCount, $pendingCount, $interviewedCount, $rejectedCount],
             'colors' => ['#10B981', '#F59E0B', '#3B82F6', '#EF4444'],
             'total'  => $totalApplications,
@@ -110,6 +123,6 @@ class AdminDashboardController extends Controller
             ],
         ];
 
-        return view('admin.dashboard', compact('stats', 'pendingPosts', 'chartData', 'donutData'));
+        return view('admin.dashboard', compact('stats', 'pendingCompanies', 'pendingPosts', 'chartData', 'donutData'));
     }
 }

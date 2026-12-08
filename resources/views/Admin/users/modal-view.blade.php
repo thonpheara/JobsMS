@@ -41,8 +41,8 @@
                             <img :src="viewUser.avatar_url" :alt="viewUser.name" class="w-14 h-14 rounded-2xl object-cover shadow-sm border border-slate-100">
                         </template>
                         <template x-if="!viewUser.avatar_url">
-                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-lg font-black shadow-sm"
-                                 :class="viewUser.role === 'student' ? 'bg-[#059669]' : (viewUser.role === 'company' ? 'bg-teal-700' : 'bg-slate-700')"
+                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-extrabold border"
+                                 :class="viewUser.role === 'student' ? 'bg-indigo-50 text-indigo-700 border-indigo-200/80' : (viewUser.role === 'company' ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-slate-100 text-slate-700 border-slate-200')"
                                  x-text="viewUser.avatar_initials">
                             </div>
                         </template>
@@ -52,25 +52,34 @@
                     </div>
 
                     <!-- Name, Email, & Badges -->
-                    <div class="min-w-0">
+                    <div class="min-w-0" x-data="{ copied: false }">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 id="modal-view-title" class="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate" x-text="viewUser.name"></h3>
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200" x-text="'#' + viewUser.id"></span>
                         </div>
-                        <p class="text-xs text-slate-500 mt-0.5 truncate" x-text="viewUser.email"></p>
+                        <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
+                            <a :href="'mailto:' + viewUser.email" class="hover:text-[#059669] hover:underline truncate" x-text="viewUser.email"></a>
+                            <button type="button"
+                                    @click="navigator.clipboard?.writeText(viewUser.email); copied = true; setTimeout(() => copied = false, 1800)"
+                                    class="text-[10px] font-semibold text-slate-400 hover:text-[#059669] transition-colors cursor-pointer shrink-0"
+                                    title="Copy email">
+                                <i class="fa-regular" :class="copied ? 'fa-circle-check text-emerald-600' : 'fa-copy'"></i>
+                                <span x-show="copied" class="text-emerald-600 ml-0.5">Copied</span>
+                            </button>
+                        </div>
                         
                         <div class="flex flex-wrap items-center gap-2 mt-2">
                             <!-- Role Badge -->
                             <template x-if="viewUser.role === 'student'">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D1FAE5] text-[#065F46] border border-[#A7F3D0]">
-                                    <i class="fa-solid fa-graduation-cap text-xs"></i>
-                                    <span>Student Candidate</span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                    <i class="fa-solid fa-graduation-cap text-[10px]"></i>
+                                    <span>Student</span>
                                 </span>
                             </template>
                             <template x-if="viewUser.role === 'company'">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                                    <i class="fa-solid fa-building text-xs"></i>
-                                    <span>Host Company</span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <i class="fa-solid fa-building text-[10px]"></i>
+                                    <span>Company</span>
                                 </span>
                             </template>
                             <template x-if="viewUser.role !== 'student' && viewUser.role !== 'company'">
@@ -85,23 +94,30 @@
                             </span>
 
                             <!-- Company Verification Badge -->
-                            <template x-if="viewUser.role === 'company' && viewUser.verification_status">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200"
-                                      x-text="'Verified: ' + viewUser.verification_status"></span>
+                            <template x-if="viewUser.role === 'company' && viewUser.verification_status === 'verified'">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D1FAE5] text-[#065F46] border border-[#A7F3D0]">
+                                    <i class="fa-solid fa-circle-check text-[#059669] text-[10px]"></i>
+                                    <span>Verified</span>
+                                </span>
+                            </template>
+                            <template x-if="viewUser.role === 'company' && viewUser.verification_status === 'pending'">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <i class="fa-solid fa-clock text-amber-600 text-[10px]"></i>
+                                    <span>Pending</span>
+                                </span>
+                            </template>
+                            <template x-if="viewUser.role === 'company' && viewUser.verification_status === 'rejected'">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                    <i class="fa-solid fa-circle-xmark text-rose-600 text-[10px]"></i>
+                                    <span>Rejected</span>
+                                </span>
                             </template>
                         </div>
                     </div>
                 </div>
 
-                <!-- Header Actions -->
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" 
-                            @click="switchViewToEdit()"
-                            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#059669] hover:bg-emerald-50 text-xs font-semibold shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
-                            title="Edit this user">
-                        <i class="fa-solid fa-pen-to-square text-xs"></i>
-                        <span class="hidden sm:inline">Edit</span>
-                    </button>
+                <!-- Header Close Button -->
+                <div class="flex items-center shrink-0">
                     <button type="button" 
                             @click="viewModalOpen = false"
                             class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
@@ -176,22 +192,25 @@
                                 </div>
                                 <div>
                                     <span class="text-slate-500 block text-[11px]">Phone Contact</span>
-                                    <span class="font-semibold text-slate-900" x-text="viewUser.phone || 'No phone provided'"></span>
+                                    <template x-if="viewUser.phone">
+                                        <a :href="'tel:' + viewUser.phone" class="font-semibold text-slate-900 hover:text-[#059669] hover:underline" x-text="viewUser.phone"></a>
+                                    </template>
+                                    <template x-if="!viewUser.phone">
+                                        <span class="text-slate-400 italic">No phone provided</span>
+                                    </template>
                                 </div>
                             </div>
 
-                            <!-- Skills Tags -->
+                            <!-- Skills Tags (Fixed: no nested <template> inside <template>) -->
                             <div class="border-t border-slate-200/60 pt-3">
-                                <span class="text-slate-500 block text-[11px] mb-1.5 font-medium">Competencies & Skills</span>
+                                <span class="text-slate-500 block text-[11px] mb-1.5 font-medium">Competencies &amp; Skills</span>
                                 <div class="flex flex-wrap gap-1.5">
-                                    <template x-if="viewUser.skills && viewUser.skills.length > 0">
-                                        <template x-for="skill in viewUser.skills" :key="skill">
-                                            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-semibold" x-text="skill"></span>
-                                        </template>
+                                    <template x-for="(skill, idx) in (viewUser.skills || [])" :key="idx">
+                                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-semibold" x-text="skill"></span>
                                     </template>
-                                    <template x-if="!viewUser.skills || viewUser.skills.length === 0">
-                                        <span class="text-slate-400 italic text-[11px]">No skills listed on profile</span>
-                                    </template>
+                                    <span x-show="!viewUser.skills || viewUser.skills.length === 0" class="text-slate-400 italic text-[11px]">
+                                        No skills listed on profile
+                                    </span>
                                 </div>
                             </div>
 
@@ -262,9 +281,9 @@
                                 <div>
                                     <span class="text-slate-500 block text-[11px]">Official Website</span>
                                     <template x-if="viewUser.website">
-                                        <a :href="viewUser.website" target="_blank" class="font-semibold text-[#059669] hover:underline flex items-center gap-1">
+                                        <a :href="viewUser.website" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#059669] hover:underline flex items-center gap-1">
                                             <span class="truncate" x-text="viewUser.website"></span>
-                                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] shrink-0"></i>
                                         </a>
                                     </template>
                                     <template x-if="!viewUser.website">
@@ -285,7 +304,12 @@
                                 </div>
                                 <div>
                                     <span class="text-slate-500 block text-[11px]">Contact Phone</span>
-                                    <span class="font-semibold text-slate-900" x-text="viewUser.contact_phone || 'No phone provided'"></span>
+                                    <template x-if="viewUser.contact_phone">
+                                        <a :href="'tel:' + viewUser.contact_phone" class="font-semibold text-slate-900 hover:text-[#059669] hover:underline" x-text="viewUser.contact_phone"></a>
+                                    </template>
+                                    <template x-if="!viewUser.contact_phone">
+                                        <span class="text-slate-400 italic">No phone provided</span>
+                                    </template>
                                 </div>
                             </div>
 
@@ -317,20 +341,34 @@
             </div>
 
             <!-- Modal Footer -->
-            <div class="px-6 py-4 sm:px-8 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
+            <div class="px-6 py-4 sm:px-8 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
                 <span class="text-[11px] text-slate-400">
                     User Account Record #<span x-text="viewUser.id"></span>
                 </span>
 
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <template x-if="viewUser.toggleStatusUrl">
+                        <form :action="viewUser.toggleStatusUrl"
+                              method="POST"
+                              class="inline"
+                              @submit="if (!confirm((viewUser.status === 'active' ? 'Deactivate' : 'Reactivate') + ' account ' + viewUser.name + '?')) $event.preventDefault()">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit"
+                                    class="h-9 px-3.5 rounded-lg border text-xs font-bold transition-all cursor-pointer active:scale-[0.98]"
+                                    :class="viewUser.status === 'active' ? 'bg-white text-rose-600 border-slate-200 hover:bg-rose-50 hover:border-rose-200' : 'bg-white text-emerald-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-200'"
+                                    x-text="viewUser.status === 'active' ? 'Deactivate' : 'Activate'">
+                            </button>
+                        </form>
+                    </template>
                     <button type="button" 
                             @click="viewModalOpen = false"
-                            class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer">
+                            class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer">
                         Close
                     </button>
                     <button type="button" 
                             @click="switchViewToEdit()"
-                            class="px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer">
+                            class="h-9 px-4 rounded-lg bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white text-xs font-semibold shadow-xs shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-pen-to-square text-xs"></i>
                         <span>Edit User</span>
                     </button>

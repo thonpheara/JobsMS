@@ -23,7 +23,7 @@
             </div>
             <div>
                 <span class="text-lg font-extrabold tracking-tight text-[#111827] flex items-center">
-                    Jobs<span class="text-[#059669]">MS</span>
+                    Job<span class="text-[#059669]">MS</span>
                 </span>
                 <span class="block text-[10px] font-semibold text-gray-500 tracking-wider uppercase">Management System</span>
             </div>
@@ -240,7 +240,7 @@
                class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.companies.*') ? $activeClass : $inactiveClass }}">
                 <div class="flex items-center gap-3">
                     <i class="fa-solid fa-building-circle-check w-4.5 h-4.5"></i>
-                    <span>Company Verification</span>
+                    <span>Companies</span>
                 </div>
                 @if($pendingCompaniesCount > 0)
                     <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ request()->routeIs('admin.companies.*') ? 'bg-white text-[#065F46]' : 'bg-amber-500 text-white' }}" title="{{ $pendingCompaniesCount }} company profile(s) awaiting verification">
@@ -252,7 +252,7 @@
                class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.approvals.*') ? $activeClass : $inactiveClass }}">
                 <div class="flex items-center gap-3">
                     <i class="fa-solid fa-square-check w-4.5 h-4.5"></i>
-                    <span>Job Post Moderation</span>
+                    <span>Job Posts</span>
                 </div>
                 @if($pendingModerationPostsCount > 0)
                     <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ request()->routeIs('admin.approvals.*') ? 'bg-white text-[#065F46]' : 'bg-amber-500 text-white' }}" title="{{ $pendingModerationPostsCount }} job post(s) awaiting moderation">
@@ -263,7 +263,7 @@
             <a href="{{ route('admin.users.index') }}" 
                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.users.*') ? $activeClass : $inactiveClass }}">
                 <i class="fa-solid fa-users-gear w-4.5 h-4.5"></i>
-                User Management
+                Users
             </a>
             <a href="{{ route('admin.reports.index') }}" 
                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.reports.*') ? $activeClass : $inactiveClass }}">

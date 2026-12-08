@@ -103,6 +103,10 @@ class AdminProfileController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        // Revoke active API tokens and regenerate session after password change
+        $request->user()->tokens()->delete();
+        $request->session()->regenerate();
+
         return back()->with('success', 'Admin account password changed successfully.');
     }
 }

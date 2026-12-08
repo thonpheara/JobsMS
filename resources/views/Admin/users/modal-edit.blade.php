@@ -60,7 +60,7 @@
             </div>
 
             <!-- Form starts here -->
-            <form :action="editUser.updateUrl" method="POST" id="edit-user-modal-form">
+            <form :action="editUser.updateUrl" method="POST" id="edit-user-modal-form" x-data="{ submitting: false }" @submit="submitting = true">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="_user_id" :value="editUser.id">
@@ -76,14 +76,16 @@
                         </h4>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <!-- Full Name -->
+                            <!-- Full Name / Company Name (Single source of truth) -->
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                    Full Name / Account Name *
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
+                                       x-text="editUser.role === 'company' ? 'Company Name *' : 'Full Name *'">
+                                    Full Name *
                                 </label>
                                 <input type="text" 
                                        name="name" 
-                                       x-model="editUser.name" 
+                                       x-model="editUser.name"
+                                       @input="if (editUser.role === 'company') editUser.company_name = editUser.name"
                                        required 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
@@ -100,15 +102,40 @@
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
-                            <!-- Reset Password -->
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                    Reset Password (Optional)
-                                </label>
-                                <input type="password" 
-                                       name="password" 
-                                       placeholder="Leave blank to keep current password" 
-                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium placeholder-slate-400">
+                            <!-- Reset Password with Show/Hide & Generator -->
+                            <div x-data="{
+                                     showPass: false,
+                                     passVal: '',
+                                     generatePassword() {
+                                         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+                                         let out = '';
+                                         for (let i = 0; i < 12; i++) out += chars[Math.floor(Math.random() * chars.length)];
+                                         this.passVal = out;
+                                         this.showPass = true;
+                                     }
+                                 }">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                        Reset Password (Optional)
+                                    </label>
+                                    <button type="button"
+                                            @click="generatePassword()"
+                                            class="text-[10px] font-bold text-[#059669] hover:text-[#047857] hover:underline cursor-pointer">
+                                        <i class="fa-solid fa-wand-magic-sparkles mr-0.5"></i>Generate
+                                    </button>
+                                </div>
+                                <div class="relative flex items-center">
+                                    <input :type="showPass ? 'text' : 'password'"
+                                           name="password"
+                                           x-model="passVal"
+                                           minlength="8"
+                                           placeholder="Leave blank to keep current"
+                                           class="w-full pl-3.5 pr-14 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium placeholder-slate-400">
+                                    <button type="button"
+                                            @click="showPass = !showPass"
+                                            class="absolute right-3 text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer select-none"
+                                            x-text="showPass ? 'Hide' : 'Show'">Show</button>
+                                </div>
                             </div>
 
                             <!-- Account Status -->
@@ -315,20 +342,9 @@
                                 Company Organization Profile
                             </h4>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <!-- Company Name -->
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Company / Corporate Name *
-                                    </label>
-                                    <input type="text" 
-                                           name="company_name" 
-                                           x-model="editUser.company_name" 
-                                           :required="editUser.role === 'company'" 
-                                           placeholder="e.g. Canadia Bank PLC" 
-                                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
-                                </div>
+                            <input type="hidden" name="company_name" :value="editUser.company_name || editUser.name">
 
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <!-- Industry -->
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -341,18 +357,6 @@
                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                                 </div>
 
-                                <!-- Website URL -->
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Official Website URL
-                                    </label>
-                                    <input type="url" 
-                                           name="website" 
-                                           x-model="editUser.website" 
-                                           placeholder="https://example.com" 
-                                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
-                                </div>
-
                                 <!-- Location -->
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -362,6 +366,18 @@
                                            name="location" 
                                            x-model="editUser.location" 
                                            placeholder="e.g. Phnom Penh" 
+                                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
+                                </div>
+
+                                <!-- Website URL -->
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                        Official Website URL
+                                    </label>
+                                    <input type="url" 
+                                           name="website" 
+                                           x-model="editUser.website" 
+                                           placeholder="https://example.com" 
                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                                 </div>
 
@@ -401,18 +417,55 @@
                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                                 </div>
 
-                                <!-- Verification Status -->
-                                <div class="sm:col-span-2">
+                                <!-- Verification Status Custom Dropdown -->
+                                <div class="sm:col-span-2 relative"
+                                     x-data="{
+                                         open: false,
+                                         options: [
+                                             { value: 'verified', label: 'Verified Company', desc: 'Can publish job & internship vacancies', dot: 'bg-emerald-500 ring-2 ring-emerald-200', activeBg: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+                                             { value: 'pending', label: 'Pending Verification', desc: 'Awaiting admin review before posting', dot: 'bg-amber-500 ring-2 ring-amber-200', activeBg: 'bg-amber-50 text-amber-900 border-amber-200' },
+                                             { value: 'rejected', label: 'Rejected / Unverified', desc: 'Blocked from publishing listings', dot: 'bg-rose-500 ring-2 ring-rose-200', activeBg: 'bg-rose-50 text-rose-900 border-rose-200' }
+                                         ],
+                                         get currentOption() {
+                                             return this.options.find(o => o.value === editUser.verification_status) || this.options[1];
+                                         }
+                                     }">
                                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Partner Verification Status
+                                        Verification Status
                                     </label>
-                                    <select name="verification_status" 
-                                            x-model="editUser.verification_status" 
-                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
-                                        <option value="verified">Verified Partner</option>
-                                        <option value="pending">Pending Verification</option>
-                                        <option value="rejected">Rejected / Unverified</option>
-                                    </select>
+                                    <input type="hidden" name="verification_status" :value="editUser.verification_status">
+                                    <button type="button"
+                                            @click="open = !open"
+                                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-[#059669] bg-slate-50 hover:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all font-medium cursor-pointer shadow-2xs">
+                                        <span class="flex items-center gap-2.5">
+                                            <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="currentOption.dot"></span>
+                                            <span class="font-semibold text-slate-800" x-text="currentOption.label"></span>
+                                        </span>
+                                        <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                                    </button>
+                                    <div x-show="open"
+                                         x-cloak
+                                         @click.outside="open = false"
+                                         class="absolute left-0 right-0 z-50 mt-1.5 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 space-y-1"
+                                         style="display: none;">
+                                        <template x-for="item in options" :key="item.value">
+                                            <button type="button"
+                                                    @click="editUser.verification_status = item.value; open = false"
+                                                    class="w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer border"
+                                                    :class="editUser.verification_status === item.value ? item.activeBg + ' font-bold' : 'border-transparent hover:bg-slate-50 text-slate-700'">
+                                                <div class="flex items-center gap-3">
+                                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="item.dot"></span>
+                                                    <div>
+                                                        <div class="text-xs sm:text-sm font-bold" x-text="item.label"></div>
+                                                        <div class="text-[11px] text-slate-500 font-normal" x-text="item.desc"></div>
+                                                    </div>
+                                                </div>
+                                                <div x-show="editUser.verification_status === item.value" class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                                    <i class="fa-solid fa-check text-[10px]"></i>
+                                                </div>
+                                            </button>
+                                        </template>
+                                    </div>
                                 </div>
 
                                 <!-- Description -->
@@ -436,15 +489,16 @@
                 <div class="px-6 py-4 sm:px-8 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                     <button type="button" 
                             @click="editModalOpen = false"
-                            class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer">
+                            class="h-10 px-4 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer">
                         Cancel
                     </button>
 
                     <div class="flex items-center gap-2">
                         <button type="submit" 
-                                class="px-5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-check text-xs"></i>
-                            <span>Save Changes</span>
+                                :disabled="submitting"
+                                class="h-10 px-5 rounded-lg bg-[#059669] hover:bg-[#047857] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid text-xs" :class="submitting ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                            <span x-text="submitting ? 'Saving...' : 'Save Changes'">Save Changes</span>
                         </button>
                     </div>
                 </div>

@@ -46,7 +46,7 @@
                                   x-text="createRole"></span>
                         </h3>
                         <p class="text-xs text-slate-500 mt-0.5 truncate">
-                            Register a new candidate or host company partner into the system.
+                            Register a new student or company account into the system.
                         </p>
                     </div>
                 </div>
@@ -60,7 +60,7 @@
             </div>
 
             <!-- Form starts here -->
-            <form action="{{ route('admin.users.store') }}" method="POST" id="create-user-modal-form">
+            <form action="{{ route('admin.users.store') }}" method="POST" id="create-user-modal-form" x-data="{ submitting: false }" @submit="submitting = true">
                 @csrf
 
                 <!-- Scrollable Form Body -->
@@ -78,7 +78,7 @@
                                     :class="createRole === 'student' ? 'bg-white text-[#059669] font-bold shadow-xs border border-emerald-200' : 'text-gray-600 hover:text-[#111827] font-medium'"
                                     class="flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
                                 <i class="fa-solid fa-graduation-cap w-4 h-4"></i>
-                                <span>Student Candidate</span>
+                                <span>Student</span>
                             </button>
 
                             <button type="button" 
@@ -86,7 +86,7 @@
                                     :class="createRole === 'company' ? 'bg-white text-[#059669] font-bold shadow-xs border border-emerald-200' : 'text-gray-600 hover:text-[#111827] font-medium'"
                                     class="flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all cursor-pointer">
                                 <i class="fa-solid fa-building w-4 h-4"></i>
-                                <span>Host Company</span>
+                                <span>Company</span>
                             </button>
                         </div>
                     </div>
@@ -137,17 +137,42 @@
                                 @endif
                             </div>
 
-                            <!-- Password -->
-                            <div>
-                                <label for="create_password" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                                    Initial Password (min 8 chars) *
-                                </label>
-                                <input type="password" 
-                                       id="create_password" 
-                                       name="password" 
-                                       required 
-                                       placeholder="••••••••" 
-                                       class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
+                            <!-- Password with Show/Hide & Generator -->
+                            <div x-data="{
+                                     showPass: false,
+                                     passVal: '',
+                                     generatePassword() {
+                                         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+                                         let out = '';
+                                         for (let i = 0; i < 12; i++) out += chars[Math.floor(Math.random() * chars.length)];
+                                         this.passVal = out;
+                                         this.showPass = true;
+                                     }
+                                 }">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="create_password" class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                        Initial Password (min 8 chars) *
+                                    </label>
+                                    <button type="button"
+                                            @click="generatePassword()"
+                                            class="text-[10px] font-bold text-[#059669] hover:text-[#047857] hover:underline cursor-pointer">
+                                        <i class="fa-solid fa-wand-magic-sparkles mr-0.5"></i>Generate
+                                    </button>
+                                </div>
+                                <div class="relative flex items-center">
+                                    <input :type="showPass ? 'text' : 'password'"
+                                           id="create_password"
+                                           name="password"
+                                           x-model="passVal"
+                                           required
+                                           minlength="8"
+                                           placeholder="Enter or generate password"
+                                           class="w-full pl-3.5 pr-14 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
+                                    <button type="button"
+                                            @click="showPass = !showPass"
+                                            class="absolute right-3 text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer select-none"
+                                            x-text="showPass ? 'Hide' : 'Show'">Show</button>
+                                </div>
                                 @if(!$errors->has('_user_id'))
                                     @error('password')
                                         <p class="text-rose-600 text-[11px] mt-1">{{ $message }}</p>
@@ -272,7 +297,7 @@
                                 <input type="text" 
                                        id="create_department" 
                                        name="department" 
-                                       value="{{ old('department', 'Faculty of Computer Science') }}" 
+                                       value="{{ old('department') }}" 
                                        placeholder="e.g. Faculty of Computer Science" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
@@ -285,7 +310,7 @@
                                 <input type="text" 
                                        id="create_major" 
                                        name="major" 
-                                       value="{{ old('major', 'Software Engineering') }}" 
+                                       value="{{ old('major') }}" 
                                        placeholder="e.g. Software Engineering" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
@@ -298,8 +323,8 @@
                                 <input type="number" 
                                        id="create_cohort_year" 
                                        name="cohort_year" 
-                                       value="{{ old('cohort_year', now()->year) }}" 
-                                       placeholder="2026" 
+                                       value="{{ old('cohort_year') }}" 
+                                       placeholder="{{ now()->year }}" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
@@ -314,8 +339,8 @@
                                        max="4" 
                                        id="create_gpa" 
                                        name="gpa" 
-                                       value="{{ old('gpa', '3.50') }}" 
-                                       placeholder="3.50" 
+                                       value="{{ old('gpa') }}" 
+                                       placeholder="e.g. 3.50" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
@@ -341,7 +366,7 @@
                             <input type="text" 
                                    id="create_skills" 
                                    name="skills" 
-                                   value="{{ old('skills', 'PHP, Laravel, Tailwind CSS, JavaScript') }}" 
+                                   value="{{ old('skills') }}" 
                                    placeholder="e.g. PHP, Laravel, Tailwind CSS, MySQL" 
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                         </div>
@@ -359,11 +384,11 @@
                         </div>
                     </div>
 
-                    <!-- Section 3B: Company Partner Profile Fields -->
+                    <!-- Section 3B: Company Profile Fields -->
                     <div x-show="createRole === 'company'" x-transition class="space-y-4 pt-2 border-t border-slate-100">
                         <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
                             <i class="fa-solid fa-building text-[#059669]"></i>
-                            Host Organization Profile
+                            Company Profile
                         </h4>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -376,7 +401,7 @@
                                        id="create_company_name" 
                                        name="company_name" 
                                        value="{{ old('company_name') }}" 
-                                       placeholder="e.g. Internet Technology" 
+                                       placeholder="e.g. Angkor Technology" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                                 @if(!$errors->has('_user_id'))
                                     @error('company_name')
@@ -393,8 +418,8 @@
                                 <input type="text" 
                                        id="create_industry" 
                                        name="industry" 
-                                       value="{{ old('industry', 'Information Technology') }}" 
-                                       placeholder="e.g. Financial Technology, Healthcare" 
+                                       value="{{ old('industry') }}" 
+                                       placeholder="e.g. Information Technology, Finance" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
@@ -419,8 +444,8 @@
                                 <input type="text" 
                                        id="create_location" 
                                        name="location" 
-                                       value="{{ old('location', 'Phnom Penh, Cambodia') }}" 
-                                       placeholder="e.g. Phnom Penh, Cambodia" 
+                                       value="{{ old('location') }}" 
+                                       placeholder="e.g. Phnom Penh, Siem Reap" 
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
@@ -450,22 +475,55 @@
                                        class="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">
                             </div>
 
-                            <!-- Verification Status -->
-                            <div class="sm:col-span-2">
-                                <label for="create_verification_status" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                                    Verification Badge Status
+                            <!-- Verification Status Custom Dropdown -->
+                            <div class="sm:col-span-2 relative"
+                                 x-data="{
+                                     open: false,
+                                     verVal: '{{ old('verification_status', 'verified') }}',
+                                     options: [
+                                         { value: 'verified', label: 'Verified Company (Recommended)', desc: 'Can immediately publish job & internship posts', dot: 'bg-emerald-500 ring-2 ring-emerald-200', activeBg: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+                                         { value: 'pending', label: 'Pending Review', desc: 'Awaiting admin verification before posting', dot: 'bg-amber-500 ring-2 ring-amber-200', activeBg: 'bg-amber-50 text-amber-900 border-amber-200' },
+                                         { value: 'rejected', label: 'Rejected / Unverified', desc: 'Blocked from publishing listings', dot: 'bg-rose-500 ring-2 ring-rose-200', activeBg: 'bg-rose-50 text-rose-900 border-rose-200' }
+                                     ],
+                                     get currentOption() {
+                                         return this.options.find(o => o.value === this.verVal) || this.options[0];
+                                     }
+                                 }">
+                                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                                    Verification Status
                                 </label>
-                                <div class="relative">
-                                    <select id="create_verification_status" 
-                                            name="verification_status" 
-                                            class="w-full appearance-none pl-3.5 pr-10 py-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium cursor-pointer">
-                                        <option value="verified" {{ old('verification_status', 'verified') === 'verified' ? 'selected' : '' }}>Verified Partner (Recommended)</option>
-                                        <option value="pending" {{ old('verification_status') === 'pending' ? 'selected' : '' }}>Pending Review</option>
-                                        <option value="rejected" {{ old('verification_status') === 'rejected' ? 'selected' : '' }}>Rejected / Flagged</option>
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
-                                        <i class="fa-solid fa-chevron-down text-xs"></i>
-                                    </div>
+                                <input type="hidden" name="verification_status" :value="verVal">
+                                <button type="button"
+                                        @click="open = !open"
+                                        class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] hover:border-[#059669] bg-[#F9FAFB] hover:bg-white text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all font-medium cursor-pointer shadow-2xs">
+                                    <span class="flex items-center gap-2.5">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="currentOption.dot"></span>
+                                        <span class="font-semibold text-slate-800" x-text="currentOption.label"></span>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-down text-xs text-gray-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                                </button>
+                                <div x-show="open"
+                                     x-cloak
+                                     @click.outside="open = false"
+                                     class="absolute left-0 right-0 z-50 mt-1.5 rounded-2xl bg-white border border-slate-200 shadow-2xl p-1.5 space-y-1"
+                                     style="display: none;">
+                                    <template x-for="item in options" :key="item.value">
+                                        <button type="button"
+                                                @click="verVal = item.value; open = false"
+                                                class="w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer border"
+                                                :class="verVal === item.value ? item.activeBg + ' font-bold' : 'border-transparent hover:bg-slate-50 text-slate-700'">
+                                            <div class="flex items-center gap-3">
+                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="item.dot"></span>
+                                                <div>
+                                                    <div class="text-xs sm:text-sm font-bold" x-text="item.label"></div>
+                                                    <div class="text-[11px] text-slate-500 font-normal" x-text="item.desc"></div>
+                                                </div>
+                                            </div>
+                                            <div x-show="verVal === item.value" class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                                <i class="fa-solid fa-check text-[10px]"></i>
+                                            </div>
+                                        </button>
+                                    </template>
                                 </div>
                             </div>
                         </div>
@@ -478,7 +536,7 @@
                             <textarea id="create_description" 
                                       name="description" 
                                       rows="3" 
-                                      placeholder="Brief company mission and internship environment description..." 
+                                      placeholder="Brief company mission and work environment description..." 
                                       class="w-full p-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs sm:text-sm text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] focus:bg-white transition-all font-medium">{{ old('description') }}</textarea>
                         </div>
                     </div>
@@ -486,16 +544,17 @@
                 </div>
 
                 <!-- Modal Sticky Footer Actions -->
-                <div class="px-6 py-4 sm:px-8 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
+                <div class="px-6 py-4 sm:px-8 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
                     <button type="button" 
                             @click="createModalOpen = false"
-                            class="px-5 py-2.5 rounded-xl bg-white border border-[#E5E7EB] text-gray-700 hover:bg-gray-100 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                            class="h-10 px-5 rounded-lg bg-white border border-slate-200 text-gray-700 hover:bg-gray-100 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
                         Cancel
                     </button>
                     <button type="submit" 
-                            class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold shadow-xs transition-all cursor-pointer">
-                        <i class="fa-solid fa-check w-4 h-4"></i>
-                        <span>Create User Account</span>
+                            :disabled="submitting"
+                            class="h-10 inline-flex items-center gap-2 px-6 rounded-lg bg-[#059669] hover:bg-[#047857] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-xs shadow-emerald-600/20 transition-all cursor-pointer">
+                        <i class="fa-solid text-xs" :class="submitting ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                        <span x-text="submitting ? 'Creating...' : 'Create User Account'">Create User Account</span>
                     </button>
                 </div>
 

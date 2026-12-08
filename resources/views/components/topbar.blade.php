@@ -13,6 +13,7 @@
         'admin'   => route('admin.profile'),
         default   => null,
     };
+    $isDashboardPage = request()->routeIs('*.dashboard', 'dashboard');
 @endphp
 
 <header class="h-16 bg-white/90 backdrop-blur-md border-b border-[#E5E7EB] sticky top-0 z-30 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -23,12 +24,19 @@
         </button>
 
         <div>
-            <h1 class="text-base sm:text-lg font-bold text-[#111827] leading-tight">
-                {{ $header ?? (request()->routeIs('*.dashboard') || request()->routeIs('dashboard') ? 'Dashboard' : '') }}
-            </h1>
-            <p class="text-xs text-gray-500 hidden sm:block">
-                {{ now()->format('l, F j, Y') }}
-            </p>
+            @if ($isDashboardPage || !empty($header))
+                <h1 class="text-base sm:text-lg font-bold text-[#111827] leading-tight">
+                    {{ $header ?? 'Dashboard' }}
+                </h1>
+                <p class="text-xs text-gray-500 hidden sm:block">
+                    {{ now()->format('l, F j, Y') }}
+                </p>
+            @else
+                <p class="hidden sm:inline-flex items-center gap-2 text-xs font-medium text-gray-600">
+                    <i class="fa-regular fa-calendar text-gray-400"></i>
+                    <span>{{ now()->format('l, F j, Y') }}</span>
+                </p>
+            @endif
         </div>
     </div>
 
@@ -417,13 +425,21 @@
                             <span>Messages</span>
                         </a>
                     @elseif($role === 'admin')
+                        <a href="{{ route('admin.companies.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
+                            <i class="fa-solid fa-building-circle-check w-4 text-gray-400"></i>
+                            <span>Companies</span>
+                        </a>
+                        <a href="{{ route('admin.approvals.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
+                            <i class="fa-solid fa-square-check w-4 text-gray-400"></i>
+                            <span>Job Posts</span>
+                        </a>
                         <a href="{{ route('admin.users.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
                             <i class="fa-solid fa-users-gear w-4 text-gray-400"></i>
-                            <span>User Management</span>
+                            <span>Users</span>
                         </a>
                         <a href="{{ route('admin.reports.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-gray-700 hover:text-emerald-700 hover:bg-emerald-50 font-medium transition-colors">
                             <i class="fa-solid fa-chart-column w-4 text-gray-400"></i>
-                            <span>Placement Reports</span>
+                            <span>Reports</span>
                         </a>
                     @endif
                 </div>

@@ -153,6 +153,8 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'role:admin'])->group(
     Route::put('/approvals/{post}', [PostApprovalController::class, 'update'])->name('approvals.update');
 
     // User Management (CRUD for Students & Companies)
+    Route::get('users/{user}/resume', [UserManagementController::class, 'downloadResume'])->name('users.resume');
+    Route::patch('users/{user}/toggle-status', [UserManagementController::class, 'toggleStatus'])->name('users.toggle-status');
     Route::resource('users', UserManagementController::class);
 
     // Placement & Outcome Reports

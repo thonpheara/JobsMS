@@ -190,8 +190,8 @@
                             </button>
                         </div>
 
-                        <!-- Password Strength Meter -->
-                        <div class="mt-2 space-y-1">
+                        <!-- Password Strength Meter (Shown only when typing) -->
+                        <div x-show="password.length > 0" x-transition style="display: none;" class="mt-2 space-y-1">
                             <div class="grid grid-cols-4 gap-1">
                                 <div class="h-1 rounded-full transition-colors" :class="strengthScore >= 1 ? strengthColor : 'bg-slate-200'"></div>
                                 <div class="h-1 rounded-full transition-colors" :class="strengthScore >= 2 ? strengthColor : 'bg-slate-200'"></div>
@@ -203,9 +203,7 @@
                                     <i class="fa-solid mr-1" :class="password.length >= 8 ? 'fa-check' : 'fa-circle-dot text-[9px]'"></i>
                                     At least 8 characters
                                 </span>
-                                <span x-show="password.length > 0"
-                                      style="display: none;"
-                                      class="font-semibold"
+                                <span class="font-semibold"
                                       :class="strengthTextColor"
                                       x-text="strengthLabel"></span>
                             </div>

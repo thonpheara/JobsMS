@@ -25,7 +25,11 @@ class CompanyVerificationController extends Controller
             'all'      => CompanyProfile::count(),
         ];
 
-        $query = CompanyProfile::with(['user'])->withCount(['internshipPosts', 'applications']);
+        $query = CompanyProfile::with(['user'])->withCount([
+            'internshipPosts',
+            'internshipPosts as active_posts_count' => fn ($q) => $q->where('status', 'approved'),
+            'applications',
+        ]);
 
         if ($status !== 'all') {
             $query->where('verification_status', $status);
@@ -43,7 +47,7 @@ class CompanyVerificationController extends Controller
             });
         }
 
-        $companies = $query->latest()->get();
+        $companies = $query->latest()->paginate(15)->withQueryString();
 
         return view('Admin.companies.index', compact('companies', 'counts', 'status', 'search'));
     }
@@ -56,31 +60,65 @@ class CompanyVerificationController extends Controller
         $validated = $request->validate([
             'verification_status' => ['required', 'in:verified,rejected,pending'],
             'rejection_reason'    => ['nullable', 'string', 'max:1000'],
+            'close_active_posts'  => ['nullable', 'boolean'],
         ]);
+
+        $newStatus = $validated['verification_status'];
 
         $company->update([
-            'verification_status' => $validated['verification_status'],
-            'rejection_reason'    => $validated['verification_status'] === 'rejected' ? ($validated['rejection_reason'] ?: 'Does not meet institutional verification criteria.') : null,
+            'verification_status' => $newStatus,
+            'rejection_reason'    => $newStatus === 'rejected'
+                ? ($validated['rejection_reason'] ?: 'Does not meet verification criteria.')
+                : null,
         ]);
 
-        $statusText = match ($validated['verification_status']) {
-            'verified' => 'successfully verified as an institutional partner',
+        $closedPostsCount = 0;
+        if ($newStatus === 'rejected' && $request->boolean('close_active_posts')) {
+            $closedPostsCount = $company->internshipPosts()
+                ->where('status', 'approved')
+                ->update(['status' => 'closed']);
+        }
+
+        $statusText = match ($newStatus) {
+            'verified' => 'successfully verified',
             'rejected' => 'marked as rejected',
             default    => 'reset to pending review',
         };
 
-        // Notify company user
-        $isVerified = $validated['verification_status'] === 'verified';
+        // Notify company user with accurate status-specific details
+        [$notifTitle, $notifMessage, $notifIcon, $notifColor] = match ($newStatus) {
+            'verified' => [
+                'Company Profile Verified',
+                'Your company profile has been verified! You can now publish job & internship vacancies.',
+                'fa-solid fa-circle-check',
+                'emerald',
+            ],
+            'rejected' => [
+                'Verification Rejected',
+                'Your verification request was rejected. Reason: ' . ($company->rejection_reason ?? 'Please contact administration.'),
+                'fa-solid fa-circle-xmark',
+                'rose',
+            ],
+            default => [
+                'Verification Status Updated',
+                'Your company profile has been moved back to pending review. Please make sure your profile details are complete.',
+                'fa-solid fa-clock',
+                'amber',
+            ],
+        };
+
         $company->user?->notify(new \App\Notifications\AppNotification(
-            title: $isVerified ? 'Company Profile Verified' : 'Verification Rejected',
-            message: $isVerified 
-                ? 'Your company profile has been verified! You can now publish internship vacancies.'
-                : 'Your verification request was rejected. Reason: ' . ($company->rejection_reason ?? 'Please contact administration.'),
+            title: $notifTitle,
+            message: $notifMessage,
             actionUrl: route('company.profile'),
-            icon: $isVerified ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark',
-            color: $isVerified ? 'emerald' : 'rose'
+            icon: $notifIcon,
+            color: $notifColor
         ));
 
-        return back()->with('success', "Company '{$company->company_name}' has been {$statusText}.");
+        $closedSuffix = $closedPostsCount > 0
+            ? " and {$closedPostsCount} active job post(s) were closed"
+            : '';
+
+        return back()->with('success', "Company '{$company->company_name}' has been {$statusText}{$closedSuffix}.");
     }
 }

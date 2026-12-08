@@ -10,45 +10,53 @@
 
             <!-- Export Buttons -->
             <div class="flex items-center gap-2">
-                <!-- Export to CSV / Excel -->
-                <a href="{{ route('admin.reports.exportCsv', request()->query()) }}" 
-                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
-                    <i class="fa-solid fa-file-excel w-4 h-4"></i>
-                    <span>Export CSV (Excel)</span>
-                </a>
+                @if($stats['total_applications'] > 0)
+                    <a href="{{ route('admin.reports.exportCsv', request()->query()) }}"
+                       class="h-9 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[#059669] hover:bg-[#047857] active:scale-[0.98] text-white text-xs font-bold shadow-xs shadow-emerald-600/20 transition-all cursor-pointer">
+                        <i class="fa-solid fa-file-excel text-xs"></i>
+                        <span>Export CSV ({{ number_format($stats['total_applications']) }})</span>
+                    </a>
+                @else
+                    <button type="button" disabled title="No matching records to export"
+                            class="h-9 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[#059669]/50 text-white/90 text-xs font-bold cursor-not-allowed">
+                        <i class="fa-solid fa-file-excel text-xs"></i>
+                        <span>Export CSV (0)</span>
+                    </button>
+                @endif
 
-                <!-- Print / PDF View -->
                 <a href="{{ route('admin.reports.print', request()->query()) }}" target="_blank"
-                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
-                    <i class="fa-solid fa-print w-4 h-4"></i>
+                   class="h-9 inline-flex items-center gap-2 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-900 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                    <i class="fa-solid fa-print text-xs"></i>
                     <span>Print / PDF</span>
                 </a>
             </div>
         </div>
 
-        <!-- KPI Summary Metric Cards -->
+        <!-- KPI Summary Metric Cards (Live Filtered Metrics) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Total Applications -->
-            <div class="p-4 bg-white rounded-2xl border border-[#E5E7EB] shadow-xs flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0">
+            <a href="{{ route('admin.reports.index', array_merge(request()->except('page'), ['status' => 'all'])) }}"
+               class="p-4 bg-white rounded-2xl border border-[#E5E7EB] hover:border-blue-300 shadow-xs flex items-center gap-4 transition-all group">
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-file-lines w-5 h-5"></i>
                 </div>
                 <div>
                     <span class="text-xs font-semibold text-gray-500">Total Applications</span>
                     <div class="text-xl font-black text-[#111827] mt-0.5">{{ number_format($stats['total_applications']) }}</div>
                 </div>
-            </div>
+            </a>
 
             <!-- Accepted Placements -->
-            <div class="p-4 bg-white rounded-2xl border border-[#E5E7EB] shadow-xs flex items-center gap-4">
-                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-[#059669] flex items-center justify-center text-lg shrink-0">
+            <a href="{{ route('admin.reports.index', array_merge(request()->except('page'), ['status' => 'accepted'])) }}"
+               class="p-4 bg-white rounded-2xl border border-[#E5E7EB] hover:border-emerald-300 shadow-xs flex items-center gap-4 transition-all group">
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-[#059669] flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-circle-check w-5 h-5"></i>
                 </div>
                 <div>
                     <span class="text-xs font-semibold text-gray-500">Accepted Placements</span>
                     <div class="text-xl font-black text-[#059669] mt-0.5">{{ number_format($stats['total_accepted']) }}</div>
                 </div>
-            </div>
+            </a>
 
             <!-- Placement Rate -->
             <div class="p-4 bg-white rounded-2xl border border-[#E5E7EB] shadow-xs flex items-center gap-4">
@@ -73,63 +81,54 @@
             </div>
         </div>
 
-        <!-- Filter & Search Controls Bar -->
-        <div class="bg-white rounded-2xl border border-[#E5E7EB] p-4 shadow-xs">
-            <form action="{{ route('admin.reports.index') }}" method="GET" class="flex flex-wrap items-center gap-3">
-                <!-- Status Filter Dropdown -->
-                <div class="flex items-center gap-1.5"
-                     x-data="{
-                         open: false,
-                         statusVal: '{{ $status }}',
-                         options: [
-                             { value: 'all', label: 'All Statuses', dot: 'bg-slate-400' },
-                             { value: 'accepted', label: 'Accepted (Placed)', dot: 'bg-emerald-500 ring-2 ring-emerald-100' },
-                             { value: 'shortlisted', label: 'Shortlisted', dot: 'bg-indigo-500 ring-2 ring-indigo-100' },
-                             { value: 'interviewed', label: 'Interviewed', dot: 'bg-amber-500 ring-2 ring-amber-100' },
-                             { value: 'under_review', label: 'Under Review', dot: 'bg-purple-500 ring-2 ring-purple-100' },
-                             { value: 'pending', label: 'Pending', dot: 'bg-sky-500 ring-2 ring-sky-100' },
-                             { value: 'rejected', label: 'Rejected', dot: 'bg-rose-500 ring-2 ring-rose-100' }
-                         ],
-                         get currentOption() {
-                             return this.options.find(o => o.value === this.statusVal) || this.options[0];
-                         },
-                         select(val) {
-                             this.statusVal = val;
-                             this.open = false;
-                             $nextTick(() => {
-                                 $el.closest('form').submit();
-                             });
-                         }
-                     }">
-                    <label class="text-[11px] font-bold text-gray-500 uppercase">Status:</label>
-                    <div class="relative">
+        <!-- Unified Modern Table Card (Filter Toolbar + Data Table) -->
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-xs overflow-hidden">
+            <!-- Integrated Filter & Search Toolbar -->
+            <div class="p-4 sm:px-6 border-b border-gray-100">
+                <form action="{{ route('admin.reports.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
+                    <!-- Status Filter Dropdown -->
+                    <div class="relative"
+                         x-data="{
+                             open: false,
+                             statusVal: '{{ $status }}',
+                             options: [
+                                 { value: 'all', label: 'All Statuses', dot: 'bg-slate-400' },
+                                 { value: 'accepted', label: 'Accepted', dot: 'bg-emerald-500 ring-2 ring-emerald-100' },
+                                 { value: 'shortlisted', label: 'Shortlisted', dot: 'bg-indigo-500 ring-2 ring-indigo-100' },
+                                 { value: 'interviewed', label: 'Interviewed', dot: 'bg-amber-500 ring-2 ring-amber-100' },
+                                 { value: 'under_review', label: 'Under Review', dot: 'bg-purple-500 ring-2 ring-purple-100' },
+                                 { value: 'pending', label: 'Pending', dot: 'bg-sky-500 ring-2 ring-sky-100' },
+                                 { value: 'rejected', label: 'Rejected', dot: 'bg-rose-500 ring-2 ring-rose-100' },
+                                 { value: 'withdrawn', label: 'Withdrawn', dot: 'bg-slate-500 ring-2 ring-slate-200' }
+                             ],
+                             get currentOption() {
+                                 return this.options.find(o => o.value === this.statusVal) || this.options[0];
+                             },
+                             select(val) {
+                                 this.statusVal = val;
+                                 this.open = false;
+                                 $nextTick(() => $el.closest('form').submit());
+                             }
+                         }">
                         <input type="hidden" name="status" :value="statusVal">
-                        <button type="button" 
-                                @click="open = !open" 
-                                class="inline-flex items-center justify-between gap-2.5 py-1.5 pl-3 pr-2.5 text-xs rounded-xl bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-medium text-gray-700 transition-all cursor-pointer shadow-2xs">
+                        <button type="button"
+                                @click="open = !open"
+                                class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer">
                             <span class="flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full shrink-0" :class="currentOption.dot"></span>
-                                <span class="font-semibold text-slate-800" x-text="currentOption.label"></span>
+                                <span x-text="currentOption.label"></span>
                             </span>
-                            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200"
-                               :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
                         </button>
-
-                        <div x-show="open" 
+                        <div x-show="open"
                              x-cloak
                              @click.outside="open = false"
                              @keydown.escape.window="open = false"
-                             x-transition:enter="transition ease-out duration-150"
-                             x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
-                             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                             x-transition:leave="transition ease-in duration-100"
-                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                             x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-                             class="absolute left-0 top-full z-40 mt-1.5 w-52 rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                             class="absolute left-0 top-full z-40 mt-1.5 w-48 rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
                              style="display: none;">
                             <template x-for="item in options" :key="item.value">
-                                <button type="button" 
-                                        @click="select(item.value)" 
+                                <button type="button"
+                                        @click="select(item.value)"
                                         class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
                                         :class="statusVal === item.value ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
                                     <div class="flex items-center gap-2.5">
@@ -141,125 +140,151 @@
                             </template>
                         </div>
                     </div>
-                </div>
 
-                <!-- Department Filter Dropdown -->
-                @if($departments->isNotEmpty())
-                    <div class="flex items-center gap-1.5"
-                         x-data="{
-                             open: false,
-                             deptVal: '{{ $department }}',
-                             get currentLabel() {
-                                 return this.deptVal === 'all' ? 'All Departments' : this.deptVal;
-                             },
-                             select(val) {
-                                 this.deptVal = val;
-                                 this.open = false;
-                                 $nextTick(() => {
-                                     $el.closest('form').submit();
-                                 });
-                             }
-                         }">
-                        <label class="text-[11px] font-bold text-gray-500 uppercase">Department:</label>
-                        <div class="relative">
-                            <input type="hidden" name="department" :value="deptVal">
-                            <button type="button" 
-                                    @click="open = !open" 
-                                    class="inline-flex items-center justify-between gap-2.5 py-1.5 pl-3 pr-2.5 text-xs rounded-xl bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-medium text-gray-700 transition-all cursor-pointer shadow-2xs max-w-[220px]">
+                    <!-- Company Filter Dropdown -->
+                    @if($companies->isNotEmpty())
+                        <div class="relative"
+                             x-data="{
+                                 open: false,
+                                 compVal: '{{ $company }}',
+                                 compLabels: @js($companies->pluck('company_name', 'id')),
+                                 get currentLabel() {
+                                     return this.compVal === 'all' ? 'All Companies' : (this.compLabels[this.compVal] || 'All Companies');
+                                 },
+                                 select(val) {
+                                     this.compVal = val;
+                                     this.open = false;
+                                     $nextTick(() => $el.closest('form').submit());
+                                 }
+                             }">
+                            <input type="hidden" name="company" :value="compVal">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[180px]">
                                 <span class="flex items-center gap-2 truncate">
-                                    <i class="fa-solid fa-building-columns text-[11px] text-gray-400"></i>
-                                    <span class="truncate font-semibold text-slate-800" x-text="currentLabel"></span>
+                                    <i class="fa-solid fa-building text-[11px] text-gray-400 shrink-0"></i>
+                                    <span class="truncate" x-text="currentLabel"></span>
                                 </span>
-                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200 shrink-0"
-                                   :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
                             </button>
-
-                            <div x-show="open" 
+                            <div x-show="open"
                                  x-cloak
                                  @click.outside="open = false"
                                  @keydown.escape.window="open = false"
-                                 x-transition:enter="transition ease-out duration-150"
-                                 x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
-                                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                                 x-transition:leave="transition ease-in duration-100"
-                                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                                 x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-                                 class="absolute left-0 top-full z-40 mt-1.5 w-64 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                                 class="absolute left-0 top-full z-40 mt-1.5 w-56 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
                                  style="display: none;">
-                                <button type="button" 
-                                        @click="select('all')" 
+                                <button type="button"
+                                        @click="select('all')"
                                         class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
-                                        :class="deptVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
-                                    <span class="truncate">All Departments</span>
-                                    <i x-show="deptVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                        :class="compVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                    <span>All Companies</span>
+                                    <i x-show="compVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
                                 </button>
-                                @foreach($departments as $dept)
-                                    <button type="button" 
-                                            @click="select('{{ addslashes($dept) }}')" 
+                                @foreach($companies as $compOpt)
+                                    <button type="button"
+                                            @click="select('{{ $compOpt->id }}')"
                                             class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
-                                            :class="deptVal === '{{ addslashes($dept) }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
-                                        <span class="truncate">{{ $dept }}</span>
-                                        <i x-show="deptVal === '{{ addslashes($dept) }}'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                            :class="compVal === '{{ $compOpt->id }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                        <span class="truncate">{{ $compOpt->company_name }}</span>
+                                        <i x-show="compVal === '{{ $compOpt->id }}'" class="fa-solid fa-check text-[10px] text-[#059669] shrink-0"></i>
                                     </button>
                                 @endforeach
                             </div>
                         </div>
-                    </div>
-                @endif
+                    @endif
 
-                <!-- Year Filter Dropdown -->
-                @if($years->isNotEmpty())
-                    <div class="flex items-center gap-1.5"
-                         x-data="{
-                             open: false,
-                             yearVal: '{{ $year }}',
-                             get currentLabel() {
-                                 return this.yearVal === 'all' ? 'All Years' : this.yearVal;
-                             },
-                             select(val) {
-                                 this.yearVal = val;
-                                 this.open = false;
-                                 $nextTick(() => {
-                                     $el.closest('form').submit();
-                                 });
-                             }
-                         }">
-                        <label class="text-[11px] font-bold text-gray-500 uppercase">Year:</label>
-                        <div class="relative">
-                            <input type="hidden" name="year" :value="yearVal">
-                            <button type="button" 
-                                    @click="open = !open" 
-                                    class="inline-flex items-center justify-between gap-2.5 py-1.5 pl-3 pr-2.5 text-xs rounded-xl bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-medium text-gray-700 transition-all cursor-pointer shadow-2xs min-w-[105px]">
-                                <span class="flex items-center gap-2">
-                                    <i class="fa-regular fa-calendar text-[11px] text-gray-400"></i>
-                                    <span class="font-semibold text-slate-800" x-text="currentLabel"></span>
+                    <!-- Department Filter Dropdown -->
+                    @if($departments->isNotEmpty())
+                        <div class="relative"
+                             x-data="{
+                                 open: false,
+                                 deptVal: '{{ $department }}',
+                                 get currentLabel() {
+                                     return this.deptVal === 'all' ? 'All Departments' : this.deptVal;
+                                 },
+                                 select(val) {
+                                     this.deptVal = val;
+                                     this.open = false;
+                                     $nextTick(() => $el.closest('form').submit());
+                                 }
+                             }">
+                            <input type="hidden" name="department" :value="deptVal">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[180px]">
+                                <span class="flex items-center gap-2 truncate">
+                                    <i class="fa-solid fa-building-columns text-[11px] text-gray-400 shrink-0"></i>
+                                    <span class="truncate" x-text="currentLabel"></span>
                                 </span>
-                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200"
-                                   :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
                             </button>
-
-                            <div x-show="open" 
+                            <div x-show="open"
                                  x-cloak
                                  @click.outside="open = false"
                                  @keydown.escape.window="open = false"
-                                 x-transition:enter="transition ease-out duration-150"
-                                 x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
-                                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                                 x-transition:leave="transition ease-in duration-100"
-                                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                                 x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
+                                 class="absolute left-0 top-full z-40 mt-1.5 w-56 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                                 style="display: none;">
+                                <button type="button"
+                                        @click="select('all')"
+                                        class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                        :class="deptVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                    <span>All Departments</span>
+                                    <i x-show="deptVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                </button>
+                                @foreach($departments as $dept)
+                                    <button type="button"
+                                            @click="select('{{ addslashes($dept) }}')"
+                                            class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                            :class="deptVal === '{{ addslashes($dept) }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                        <span class="truncate">{{ $dept }}</span>
+                                        <i x-show="deptVal === '{{ addslashes($dept) }}'" class="fa-solid fa-check text-[10px] text-[#059669] shrink-0"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Year Filter Dropdown -->
+                    @if($years->isNotEmpty())
+                        <div class="relative"
+                             x-data="{
+                                 open: false,
+                                 yearVal: '{{ $year }}',
+                                 get currentLabel() {
+                                     return this.yearVal === 'all' ? 'All Years' : this.yearVal;
+                                 },
+                                 select(val) {
+                                     this.yearVal = val;
+                                     this.open = false;
+                                     $nextTick(() => $el.closest('form').submit());
+                                 }
+                             }">
+                            <input type="hidden" name="year" :value="yearVal">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer">
+                                <span class="flex items-center gap-2">
+                                    <i class="fa-regular fa-calendar text-[11px] text-gray-400"></i>
+                                    <span x-text="currentLabel"></span>
+                                </span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                            </button>
+                            <div x-show="open"
+                                 x-cloak
+                                 @click.outside="open = false"
+                                 @keydown.escape.window="open = false"
                                  class="absolute left-0 top-full z-40 mt-1.5 w-36 max-h-48 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
                                  style="display: none;">
-                                <button type="button" 
-                                        @click="select('all')" 
+                                <button type="button"
+                                        @click="select('all')"
                                         class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
                                         :class="yearVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
                                     <span>All Years</span>
                                     <i x-show="yearVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
                                 </button>
                                 @foreach($years as $yr)
-                                    <button type="button" 
-                                            @click="select('{{ $yr }}')" 
+                                    <button type="button"
+                                            @click="select('{{ $yr }}')"
                                             class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
                                             :class="yearVal === '{{ $yr }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
                                         <span>{{ $yr }}</span>
@@ -268,43 +293,48 @@
                                 @endforeach
                             </div>
                         </div>
+                    @endif
+
+                    <!-- Sleek Integrated Search Input -->
+                    <div class="relative flex-1 min-w-[200px] flex items-center">
+                        <span class="absolute left-3 text-slate-400 pointer-events-none">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </span>
+                        <input type="text"
+                               name="search"
+                               value="{{ $search }}"
+                               placeholder="Search student, email, ID, company..."
+                               class="w-full h-9 pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} text-xs bg-slate-50/80 border border-slate-200/80 rounded-xl focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-hidden text-slate-800 placeholder-slate-400 transition-all">
+                        @if(!empty($search))
+                            <a href="{{ route('admin.reports.index', ['status' => $status, 'department' => $department, 'company' => $company, 'year' => $year]) }}"
+                               title="Clear search"
+                               class="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
+                                <i class="fa-solid fa-xmark text-[10px]"></i>
+                            </a>
+                        @endif
                     </div>
-                @endif
 
-                <!-- Search Input -->
-                <div class="relative flex-1 min-w-[200px]">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                        <i class="fa-solid fa-magnifying-glass w-3.5 h-3.5"></i>
-                    </span>
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Search candidate, ID, company..." 
-                           class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-[#E5E7EB] rounded-xl focus:ring-2 focus:ring-[#059669] focus:outline-hidden">
-                </div>
+                    @if($status !== 'all' || $department !== 'all' || $company !== 'all' || $year !== 'all' || !empty($search))
+                        <a href="{{ route('admin.reports.index') }}"
+                           class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span>Reset</span>
+                        </a>
+                    @endif
+                </form>
+            </div>
 
-                <!-- Submit & Reset -->
-                <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
-                    Apply Filter
-                </button>
-                @if($status !== 'all' || $department !== 'all' || $year !== 'all' || !empty($search))
-                    <a href="{{ route('admin.reports.index') }}" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-semibold transition-colors">
-                        Reset
-                    </a>
-                @endif
-            </form>
-        </div>
-
-        <!-- Reports Data Table -->
-        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-xs overflow-hidden">
             @if ($applications->isNotEmpty())
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="border-b border-gray-100 bg-[#F9FAFB] text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                                <th class="py-3.5 px-6">Candidate / Student</th>
-                                <th class="py-3.5 px-4">Academic Program</th>
-                                <th class="py-3.5 px-4">Host Company</th>
-                                <th class="py-3.5 px-4">Internship Role & Stipend</th>
-                                <th class="py-3.5 px-4">Placement Status</th>
-                                <th class="py-3.5 px-6 text-right">Applied Date</th>
+                            <tr class="border-b border-gray-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-6 whitespace-nowrap">Student</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Academic Program</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Company</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Job Role &amp; Stipend</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Status</th>
+                                <th class="py-3.5 px-6 text-right whitespace-nowrap">Applied</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
@@ -313,18 +343,23 @@
                                     $student = $app->studentProfile;
                                     $user = $student?->user;
                                     $post = $app->internshipPost;
-                                    $company = $post?->companyProfile;
+                                    $comp = $post?->companyProfile;
                                     $initials = strtoupper(substr($user?->name ?: 'ST', 0, 2));
+                                    $hasAvatar = (bool) ($user?->has_avatar && $user?->avatar_url);
                                 @endphp
-                                <tr class="hover:bg-gray-50/70 transition-colors">
-                                    <!-- Candidate -->
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <!-- Student -->
                                     <td class="py-4 px-6">
                                         <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-xl bg-[#059669] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                                                {{ $initials }}
-                                            </div>
+                                            @if($hasAvatar)
+                                                <img src="{{ $user->avatar_url }}" alt="{{ $user->name }}" class="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0 shadow-xs">
+                                            @else
+                                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 flex items-center justify-center font-extrabold text-xs shrink-0">
+                                                    {{ $initials }}
+                                                </div>
+                                            @endif
                                             <div class="min-w-0">
-                                                <div class="font-extrabold text-[#111827] text-sm">{{ $user?->name ?? 'N/A' }}</div>
+                                                <div class="font-extrabold text-[#111827] text-sm truncate">{{ $user?->name ?? 'N/A' }}</div>
                                                 <span class="text-gray-500 text-xs block truncate">{{ $user?->email ?? 'N/A' }}</span>
                                             </div>
                                         </div>
@@ -332,43 +367,53 @@
 
                                     <!-- Academic Program -->
                                     <td class="py-4 px-4 text-gray-600">
-                                        <div class="font-bold text-[#111827]">{{ $student?->student_id_number ?: 'ID Unassigned' }}</div>
-                                        <span class="text-xs text-gray-600 block">{{ $student?->major ?: 'General' }}</span>
-                                        <span class="text-[11px] text-gray-400 block">{{ $student?->department ?: 'N/A' }} • GPA: {{ $student?->gpa !== null ? number_format($student->gpa, 2) : 'N/A' }}</span>
+                                        <div class="font-bold text-[#111827] whitespace-nowrap">{{ $student?->student_id_number ?: 'ID Unassigned' }}</div>
+                                        <span class="text-xs text-gray-600 block truncate">{{ $student?->major ?: 'General' }}</span>
+                                        <div class="flex items-center gap-1.5 text-[11px] text-gray-400 mt-0.5 flex-wrap">
+                                            <span class="truncate">{{ $student?->department ?: 'N/A' }}</span>
+                                            @if($student?->gpa !== null)
+                                                <span>•</span>
+                                                <span class="font-bold text-[#059669] whitespace-nowrap">GPA: {{ number_format($student->gpa, 2) }}</span>
+                                            @endif
+                                        </div>
                                     </td>
 
                                     <!-- Company -->
                                     <td class="py-4 px-4 text-gray-600">
-                                        <div class="font-bold text-[#111827]">{{ $company?->company_name ?: 'Unnamed Company' }}</div>
-                                        <span class="text-gray-500 text-[11px] block">{{ $company?->industry ?: 'N/A' }}</span>
-                                        <span class="text-gray-400 text-[10px] block">{{ $company?->location }}</span>
+                                        <div class="font-bold text-[#111827] whitespace-nowrap">{{ $comp?->company_name ?: 'Unnamed Company' }}</div>
+                                        <span class="text-gray-500 text-[11px] block truncate">{{ $comp?->industry ?: 'N/A' }}</span>
+                                        @if($comp?->location)
+                                            <span class="text-gray-400 text-[11px] block truncate mt-0.5">
+                                                <i class="fa-solid fa-location-dot text-[10px] mr-1"></i>{{ $comp->location }}
+                                            </span>
+                                        @endif
                                     </td>
 
-                                    <!-- Role & Stipend -->
+                                    <!-- Job Role & Stipend -->
                                     <td class="py-4 px-4 text-gray-600">
                                         <div class="font-bold text-gray-900 text-xs line-clamp-1">{{ $post?->title }}</div>
-                                        <div class="flex items-center gap-2 mt-0.5">
+                                        <div class="flex items-center gap-2 mt-1 flex-wrap">
                                             @if($post?->category)
-                                                <span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                                                <span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/80 whitespace-nowrap">
                                                     {{ $post->category }}
                                                 </span>
                                             @endif
-                                            <span class="text-[11px] font-bold text-[#059669]">
+                                            <span class="text-[11px] font-bold text-[#059669] whitespace-nowrap">
                                                 {{ $post?->stipend ? '$' . number_format($post->stipend, 0) . '/mo' : 'Standard' }}
                                             </span>
                                         </div>
                                     </td>
 
-                                    <!-- Placement Status -->
-                                    <td class="py-4 px-4">
+                                    <!-- Status -->
+                                    <td class="py-4 px-4 whitespace-nowrap">
                                         <x-status-badge :status="$app->status" />
                                     </td>
 
                                     <!-- Applied Date -->
-                                    <td class="py-4 px-6 text-right text-gray-500 text-[11px]">
-                                        <div>{{ $app->applied_at ? $app->applied_at->format('M d, Y') : ($app->created_at ? $app->created_at->format('M d, Y') : 'N/A') }}</div>
+                                    <td class="py-4 px-6 text-right text-gray-500 text-[11px] whitespace-nowrap">
+                                        <div class="font-medium text-slate-700">{{ $app->applied_at ? $app->applied_at->format('M d, Y') : ($app->created_at ? $app->created_at->format('M d, Y') : 'N/A') }}</div>
                                         @if($app->reviewed_at)
-                                            <span class="text-[10px] text-gray-400 block">Reviewed: {{ $app->reviewed_at->format('M d') }}</span>
+                                            <span class="text-[10px] text-gray-400 block mt-0.5">Reviewed: {{ $app->reviewed_at->format('M d') }}</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -376,13 +421,19 @@
                         </tbody>
                     </table>
                 </div>
+
+                @if ($applications->hasPages())
+                    <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50">
+                        {{ $applications->links() }}
+                    </div>
+                @endif
             @else
                 <div class="py-16 text-center text-gray-400 space-y-3">
-                    <div class="w-12 h-12 rounded-2xl bg-gray-50 text-gray-400 flex items-center justify-center mx-auto mb-2">
-                        <i class="fa-solid fa-file-invoice w-6 h-6"></i>
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                        <i class="fa-solid fa-file-invoice text-xl"></i>
                     </div>
                     <h3 class="text-sm font-bold text-[#111827]">No Placement Records Found</h3>
-                    <p class="text-xs text-gray-500 max-w-sm mx-auto">No candidate placement records match the current filter selection.</p>
+                    <p class="text-xs text-gray-500 max-w-sm mx-auto">No application records match the current filter selection.</p>
                 </div>
             @endif
         </div>

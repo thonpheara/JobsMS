@@ -160,7 +160,7 @@ class AdminFeaturesTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
-        $this->assertStringContainsString('internship_placement_report_', $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('jobms_placement_report_', $response->headers->get('Content-Disposition'));
     }
 
     public function test_admin_can_view_printable_placement_report(): void
@@ -168,8 +168,9 @@ class AdminFeaturesTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('admin.reports.print'));
 
         $response->assertStatus(200);
-        $response->assertSee('Official Internship Placement Report');
+        $response->assertSee('Official Job &amp; Internship Placement Report', false);
         $response->assertSee('University of South-East Asia');
+        $response->assertSee('JMS-REP-');
         $response->assertSee('Sokha Chan');
     }
 }
