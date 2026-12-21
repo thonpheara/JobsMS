@@ -57,6 +57,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/applications', [StudentApiController::class, 'myApplications'])->name('api.student.applications');
         Route::get('/applications/{id}', [StudentApiController::class, 'showApplication'])->name('api.student.applications.show');
         Route::post('/applications/{id}/withdraw', [StudentApiController::class, 'withdrawApplication'])->name('api.student.applications.withdraw');
+        Route::post('/applications/{id}/offer/accept', [StudentApiController::class, 'acceptOffer'])->name('api.student.applications.offer.accept');
+        Route::post('/applications/{id}/offer/decline', [StudentApiController::class, 'declineOffer'])->name('api.student.applications.offer.decline');
 
         // Company public profile
         Route::get('/companies/{id}', [StudentApiController::class, 'showCompany'])->name('api.student.companies.show');
@@ -64,6 +66,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // Interview response
         Route::post('/interviews/{id}/confirm', [StudentApiController::class, 'confirmInterview'])->name('api.student.interviews.confirm');
         Route::post('/interviews/{id}/reschedule', [StudentApiController::class, 'rescheduleInterview'])->name('api.student.interviews.reschedule');
+        Route::post('/applications/{id}/interview/confirm', [StudentApiController::class, 'confirmApplicationInterview'])->name('api.student.applications.interview.confirm');
+        Route::post('/applications/{id}/interview/reschedule', [StudentApiController::class, 'rescheduleApplicationInterview'])->name('api.student.applications.interview.reschedule');
     });
 
     // 3. Company Portal API

@@ -18,11 +18,11 @@ class ReportController extends Controller
      */
     public function index(Request $request): View
     {
-        $status = $request->input('status', 'all');
-        $department = $request->input('department', 'all');
-        $company = $request->input('company', 'all');
-        $year = $request->input('year', 'all');
-        $search = trim((string) $request->input('search', ''));
+        $status = (string) ($request->input('status') ?: 'all');
+        $department = (string) ($request->input('department') ?: 'all');
+        $company = (string) ($request->input('company') ?: 'all');
+        $year = (string) ($request->input('year') ?: 'all');
+        $search = trim((string) ($request->input('search') ?? ''));
 
         $query = $this->buildReportQuery($status, $department, $company, $year, $search);
 
@@ -90,11 +90,11 @@ class ReportController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
-        $status = $request->input('status', 'all');
-        $department = $request->input('department', 'all');
-        $company = $request->input('company', 'all');
-        $year = $request->input('year', 'all');
-        $search = trim((string) $request->input('search', ''));
+        $status = (string) ($request->input('status') ?: 'all');
+        $department = (string) ($request->input('department') ?: 'all');
+        $company = (string) ($request->input('company') ?: 'all');
+        $year = (string) ($request->input('year') ?: 'all');
+        $search = trim((string) ($request->input('search') ?? ''));
 
         $query = $this->buildReportQuery($status, $department, $company, $year, $search);
 
@@ -243,11 +243,11 @@ class ReportController extends Controller
      */
     public function print(Request $request): View
     {
-        $status = $request->input('status', 'all');
-        $department = $request->input('department', 'all');
-        $company = $request->input('company', 'all');
-        $year = $request->input('year', 'all');
-        $search = trim((string) $request->input('search', ''));
+        $status = (string) ($request->input('status') ?: 'all');
+        $department = (string) ($request->input('department') ?: 'all');
+        $company = (string) ($request->input('company') ?: 'all');
+        $year = (string) ($request->input('year') ?: 'all');
+        $search = trim((string) ($request->input('search') ?? ''));
 
         $query = $this->buildReportQuery($status, $department, $company, $year, $search);
         $applications = $query->latest('applied_at')->get();

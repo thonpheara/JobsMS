@@ -706,15 +706,16 @@
                                 </div>
                             </div>
 
-                            <!-- Account Email (Read-only) -->
+                            <!-- Account Email (Editable) -->
                             <div class="sm:col-span-2">
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Account Login Email</label>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Account Login Email <span class="text-rose-500">*</span></label>
                                 <div class="relative">
                                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                         <i class="fa-solid fa-envelope w-4 h-4"></i>
                                     </div>
-                                    <input type="email" value="{{ $user->email }}" disabled class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200/80 bg-slate-50 text-xs text-slate-500 font-medium cursor-not-allowed">
+                                    <input type="email" name="email" value="{{ old('email', $user->email) }}" required class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all font-medium">
                                 </div>
+                                @error('email') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
                             </div>
                         </div>
 

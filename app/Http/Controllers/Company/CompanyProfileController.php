@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CompanyProfileController extends Controller
@@ -20,7 +21,7 @@ class CompanyProfileController extends Controller
         $user = Auth::user();
         $company = $user->companyProfile;
         $activePostsCount = $company
-            ? $company->internshipPosts()->where('status', 'approved')->count()
+            ? $company->internshipPosts()->active()->count()
             : 0;
 
         return view('company.profile', compact('user', 'company', 'activePostsCount'));
@@ -36,6 +37,7 @@ class CompanyProfileController extends Controller
 
         $validated = $request->validate([
             'company_name' => ['required', 'string', 'max:255'],
+            'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'industry' => ['nullable', 'string', 'max:255'],
             'location' => ['nullable', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:255'],
@@ -118,10 +120,14 @@ class CompanyProfileController extends Controller
 
         $company->update($updateData);
 
-        // Keep User account name in sync with company name
-        $user->update([
+        // Keep User account name & login email in sync
+        $userUpdates = [
             'name' => $validated['company_name'],
-        ]);
+        ];
+        if (!empty($validated['email'])) {
+            $userUpdates['email'] = strtolower(trim($validated['email']));
+        }
+        $user->update($userUpdates);
 
         return back()->with('success', 'Company profile updated successfully.');
     }

@@ -30,14 +30,18 @@ class PostApprovalUpdatesTest extends TestCase
             'title' => 'Full-Stack Web Developer',
             'slug' => 'full-stack-web-developer',
             'description' => 'Build modern web applications.',
+            'responsibilities' => 'Design APIs and maintain frontend components.',
             'requirements' => 'Laravel, Tailwind',
             'category' => 'Web Development',
             'location' => 'Siem Reap',
             'type' => 'hybrid',
             'opportunity_type' => 'full_time',
+            'experience_level' => 'junior',
             'duration_weeks' => null,
             'slots' => 2,
             'stipend' => 400,
+            'salary_max' => 650,
+            'is_stipend_disclosed' => true,
             'status' => 'pending_approval',
             'deadline' => now()->addDays(10),
         ]);
@@ -61,6 +65,10 @@ class PostApprovalUpdatesTest extends TestCase
         $response->assertSee('Full-Stack Web Developer');
         $response->assertSee('Full-Time');
         $response->assertSee('Hybrid');
+        $response->assertSee('$400 - $650/mo');
+        $response->assertSee('Design APIs and maintain frontend components.');
+        $response->assertSee('Junior (1-2 yrs)');
+        $response->assertSee('Key Responsibilities');
         $response->assertSee('Quick Presets');
         $response->assertDontSee('Duration:  weeks');
         $response->assertDontSee('Private Draft Role');

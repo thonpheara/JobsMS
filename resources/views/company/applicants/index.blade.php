@@ -104,8 +104,9 @@
                     { id: 'under_review', label: 'Under Review', color: 'purple', dot: 'bg-purple-500', headerBg: 'bg-purple-50/80 text-purple-900 border-purple-200', countBadge: 'bg-purple-100 text-purple-800', icon: 'fa-solid fa-magnifying-glass' },
                     { id: 'shortlisted', label: 'Shortlisted', color: 'indigo', dot: 'bg-indigo-500', headerBg: 'bg-indigo-50/80 text-indigo-900 border-indigo-200', countBadge: 'bg-indigo-100 text-indigo-800', icon: 'fa-solid fa-star' },
                     { id: 'interviewed', label: 'Interviewed', color: 'amber', dot: 'bg-amber-500', headerBg: 'bg-amber-50/80 text-amber-900 border-amber-200', countBadge: 'bg-amber-100 text-amber-800', icon: 'fa-solid fa-comments' },
+                    { id: 'offered', label: 'Offer Sent', color: 'indigo', dot: 'bg-indigo-500', headerBg: 'bg-indigo-50/80 text-indigo-900 border-indigo-200', countBadge: 'bg-indigo-100 text-indigo-800', icon: 'fa-solid fa-envelope-open-text' },
                     { id: 'accepted', label: 'Accepted', color: 'emerald', dot: 'bg-emerald-500', headerBg: 'bg-emerald-50/80 text-emerald-900 border-emerald-200', countBadge: 'bg-emerald-100 text-emerald-800', icon: 'fa-solid fa-circle-check' },
-                    { id: 'rejected', label: 'Rejected', color: 'rose', dot: 'bg-rose-500', headerBg: 'bg-rose-50/80 text-rose-900 border-rose-200', countBadge: 'bg-rose-100 text-rose-800', icon: 'fa-solid fa-circle-xmark' },
+                    { id: 'rejected', label: 'Rejected / Declined', color: 'rose', dot: 'bg-rose-500', headerBg: 'bg-rose-50/80 text-rose-900 border-rose-200', countBadge: 'bg-rose-100 text-rose-800', icon: 'fa-solid fa-circle-xmark' },
                 ],
                 get visibleColumns() {
                     return this.hideRejected ? this.columns.filter(c => c.id !== 'rejected') : this.columns;
@@ -143,6 +144,9 @@
                     return list;
                 },
                 getAppsByStatus(status) {
+                    if (status === 'rejected') {
+                        return this.filteredApps.filter(a => a.status === 'rejected' || a.status === 'declined');
+                    }
                     return this.filteredApps.filter(a => a.status === status);
                 },
                 getWithdrawnApps() {
@@ -183,6 +187,33 @@
                     if (!appId) return;
                     const app = this.apps.find(a => a.id === appId);
                     if (!app || app.status === targetStatus || app.is_withdrawn) return;
+
+                    if (targetStatus === 'interviewed' && !app.has_interview) {
+                        this.openInterviewModal(app);
+                        return;
+                    }
+
+                    if (targetStatus === 'offered') {
+                        this.openStatusModal({
+                            id: app.id,
+                            candidateName: app.candidate_name,
+                            roleTitle: app.role_title,
+                            status: 'offered',
+                            companyNotes: app.company_notes,
+                            offerSalary: app.offer_salary ?? '',
+                            offerStartDate: app.offer_start_date ?? '',
+                            offerExpiresAt: app.offer_expires_at ?? '',
+                            offerNotes: app.offer_notes ?? '',
+                            hasInterview: app.has_interview,
+                            rawApp: app,
+                            updateUrl: app.update_url,
+                            hasResume: app.has_resume,
+                            resumeFileName: app.resume_name,
+                            resumePreviewUrl: app.resume_preview_url,
+                            resumeDownloadUrl: app.resume_download_url
+                        });
+                        return;
+                    }
 
                     const previousStatus = app.status;
                     app.status = targetStatus;
@@ -225,6 +256,12 @@
                     roleTitle: '',
                     status: 'pending',
                     companyNotes: '',
+                    offerSalary: '',
+                    offerStartDate: '',
+                    offerExpiresAt: '',
+                    offerNotes: '',
+                    hasInterview: false,
+                    rawApp: null,
                     updateUrl: '',
                     hasResume: false,
                     resumeFileName: '',
@@ -481,7 +518,9 @@
                                  { value: 'under_review', label: 'Under Review', dot: 'bg-purple-500 ring-2 ring-purple-100' },
                                  { value: 'shortlisted', label: 'Shortlisted', dot: 'bg-indigo-500 ring-2 ring-indigo-100' },
                                  { value: 'interviewed', label: 'Interviewed', dot: 'bg-amber-500 ring-2 ring-amber-100' },
+                                 { value: 'offered', label: 'Offer Sent', dot: 'bg-indigo-600 ring-2 ring-indigo-100' },
                                  { value: 'accepted', label: 'Accepted (Hired)', dot: 'bg-emerald-500 ring-2 ring-emerald-100' },
+                                 { value: 'declined', label: 'Offer Declined', dot: 'bg-rose-400 ring-2 ring-rose-100' },
                                  { value: 'rejected', label: 'Rejected', dot: 'bg-rose-500 ring-2 ring-rose-100' },
                                  { value: 'withdrawn', label: 'Withdrawn', dot: 'bg-slate-400 ring-2 ring-slate-100' }
                              ],
@@ -748,6 +787,12 @@
                                                             roleTitle: app.role_title,
                                                             status: app.status,
                                                             companyNotes: app.company_notes,
+                                                            offerSalary: app.offer_salary ?? '',
+                                                            offerStartDate: app.offer_start_date ?? '',
+                                                            offerExpiresAt: app.offer_expires_at ?? '',
+                                                            offerNotes: app.offer_notes ?? '',
+                                                            hasInterview: app.has_interview,
+                                                            rawApp: app,
                                                             updateUrl: app.update_url,
                                                             hasResume: app.has_resume,
                                                             resumeFileName: app.resume_name,
@@ -768,6 +813,12 @@
                                                          roleTitle: app.role_title,
                                                          status: app.status,
                                                          companyNotes: app.company_notes,
+                                                         offerSalary: app.offer_salary ?? '',
+                                                         offerStartDate: app.offer_start_date ?? '',
+                                                         offerExpiresAt: app.offer_expires_at ?? '',
+                                                         offerNotes: app.offer_notes ?? '',
+                                                         hasInterview: app.has_interview,
+                                                         rawApp: app,
                                                          updateUrl: app.update_url,
                                                          hasResume: app.has_resume,
                                                          resumeFileName: app.resume_name,
@@ -1122,6 +1173,30 @@
                                                             roleTitle: @js($app->internshipPost->title),
                                                             status: @js($app->status),
                                                             companyNotes: @js($app->company_notes ?? ''),
+                                                            offerSalary: @js($app->offer_salary !== null ? (float) $app->offer_salary : ($app->internshipPost?->stipend !== null ? (float) $app->internshipPost->stipend : '')),
+                                                            offerStartDate: @js($app->offer_start_date ? $app->offer_start_date->format('Y-m-d') : now()->addDays(14)->format('Y-m-d')),
+                                                            offerExpiresAt: @js($app->offer_expires_at ? $app->offer_expires_at->format('Y-m-d') : ''),
+                                                            offerNotes: @js($app->offer_notes ?? ''),
+                                                            hasInterview: @js($tableInterview !== null),
+                                                            rawApp: @js([
+                                                                'id' => $app->id,
+                                                                'candidate_name' => $candUser->name,
+                                                                'role_title' => $app->internshipPost->title,
+                                                                'interview_store_url' => route('company.applicants.interview.store', $app),
+                                                                'message_url' => route('company.messages.start', $app),
+                                                                'interview' => $tableInterview ? [
+                                                                    'id' => $tableInterview->id,
+                                                                    'scheduled_at' => $tableInterview->scheduled_at->format('Y-m-d\TH:i'),
+                                                                    'scheduled_human' => $tableInterview->scheduled_at->format('M d, Y \a\t g:i A'),
+                                                                    'meeting_type' => $tableInterview->meeting_type,
+                                                                    'location_or_link' => $tableInterview->location_or_link,
+                                                                    'notes' => $tableInterview->notes ?? '',
+                                                                    'status' => $tableInterview->status,
+                                                                    'confirmed_by_student' => (bool)$tableInterview->confirmed_by_student,
+                                                                    'reschedule_reason' => $tableInterview->reschedule_reason ?? '',
+                                                                    'is_online' => $tableInterview->isOnline(),
+                                                                ] : null,
+                                                            ]),
                                                             updateUrl: @js(route('company.applicants.update', $app)),
                                                             hasResume: @js($resumeExists),
                                                             resumeFileName: @js($resumeFileName),

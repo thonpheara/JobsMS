@@ -7,6 +7,7 @@ use App\Models\Application;
 use App\Models\InternshipPost;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,28 +21,24 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        $postId   = $request->input('post_id', 'all');
-        $status   = $request->input('status', 'all');
-        $dateFrom = $request->input('date_from', '');
-        $dateTo   = $request->input('date_to', '');
-        $search   = trim((string) $request->input('search', ''));
-
-        $baseQuery = Application::whereIn('internship_post_id', $postIds);
-
-        $totalApplications = (clone $baseQuery)->count();
-        $totalShortlisted  = (clone $baseQuery)->whereIn('status', ['shortlisted', 'interviewed'])->count();
-        $totalAccepted     = (clone $baseQuery)->where('status', 'accepted')->count();
-        $hireRate          = $totalApplications > 0 ? round(($totalAccepted / $totalApplications) * 100, 1) : 0;
+        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
         $query = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search);
-        $applications = $query->latest('applied_at')->get();
+
+        // Live filtered KPI stats matching active filters (consistent with Admin Reports & Print Report)
+        $totalApplications = (clone $query)->count();
+        $totalShortlisted  = (clone $query)->whereIn('status', ['shortlisted', 'interviewed'])->count();
+        $totalAccepted     = (clone $query)->where('status', 'accepted')->count();
+        $hireRate          = $totalApplications > 0 ? round(($totalAccepted / $totalApplications) * 100, 1) : 0;
+
+        $applications = (clone $query)->latest('applied_at')->paginate(15)->withQueryString();
 
         $stats = [
             'total_applications' => $totalApplications,
             'total_shortlisted'  => $totalShortlisted,
             'total_accepted'     => $totalAccepted,
             'hire_rate'          => $hireRate,
-            'filtered_count'     => $applications->count(),
+            'filtered_count'     => $totalApplications,
         ];
 
         $companyPosts = InternshipPost::where('company_profile_id', $company?->id)
@@ -69,17 +66,24 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        $postId   = $request->input('post_id', 'all');
-        $status   = $request->input('status', 'all');
-        $dateFrom = $request->input('date_from', '');
-        $dateTo   = $request->input('date_to', '');
-        $search   = trim((string) $request->input('search', ''));
+        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
         $applications = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search)
             ->latest('applied_at')
             ->get();
 
-        $filename = 'company_hiring_report_' . now()->format('Y_m_d_His') . '.csv';
+        $filenameParts = ['company_hiring_report'];
+        if ($postId !== 'all' && is_numeric($postId)) {
+            $postTitle = InternshipPost::where('company_profile_id', $company?->id)->whereKey((int) $postId)->value('title');
+            if ($postTitle) {
+                $filenameParts[] = Str::limit(Str::slug($postTitle, '_'), 24, '');
+            }
+        }
+        if ($status !== 'all' && $status !== '') {
+            $filenameParts[] = Str::slug($status, '_');
+        }
+        $filenameParts[] = now()->format('Y_m_d_His');
+        $filename = implode('_', array_filter($filenameParts)) . '.csv';
 
         return response()->streamDownload(function () use ($applications) {
             $handle = fopen('php://output', 'w');
@@ -96,6 +100,8 @@ class ReportController extends Controller
                 'Job / Internship Title',
                 'Opportunity Type',
                 'Status',
+                'Offer Salary ($)',
+                'Offer Start Date',
                 'Applied Date',
                 'Interview Date',
                 'Interview Status',
@@ -117,6 +123,8 @@ class ReportController extends Controller
                     $post?->title ?? 'N/A',
                     $post?->opportunity_type_label ?? 'Internship',
                     ucfirst(str_replace('_', ' ', $app->status)),
+                    $app->offer_salary !== null ? number_format((float) $app->offer_salary, 2) : '-',
+                    $app->offer_start_date ? \Carbon\Carbon::parse($app->offer_start_date)->format('Y-m-d') : '-',
                     $app->applied_at ? \Carbon\Carbon::parse($app->applied_at)->format('Y-m-d') : 'N/A',
                     $interview?->scheduled_at ? \Carbon\Carbon::parse($interview->scheduled_at)->format('Y-m-d H:i') : '-',
                     $interview ? ucfirst(str_replace('_', ' ', $interview->status)) : '-',
@@ -137,11 +145,7 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        $postId   = $request->input('post_id', 'all');
-        $status   = $request->input('status', 'all');
-        $dateFrom = $request->input('date_from', '');
-        $dateTo   = $request->input('date_to', '');
-        $search   = trim((string) $request->input('search', ''));
+        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
         $applications = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search)
             ->latest('applied_at')
@@ -172,10 +176,30 @@ class ReportController extends Controller
     }
 
     /**
+     * Extract normalized non-null filter strings (ConvertEmptyStringsToNull turns empty GET params into null).
+     */
+    private function extractFilters(Request $request): array
+    {
+        return [
+            (string) ($request->input('post_id') ?: 'all'),
+            (string) ($request->input('status') ?: 'all'),
+            trim((string) ($request->input('date_from') ?? '')),
+            trim((string) ($request->input('date_to') ?? '')),
+            trim((string) ($request->input('search') ?? '')),
+        ];
+    }
+
+    /**
      * Build filtered query scoped to the authenticated company's postings.
      */
-    private function buildReportQuery($postIds, string $postId, string $status, string $dateFrom, string $dateTo, string $search)
+    private function buildReportQuery($postIds, ?string $postId, ?string $status, ?string $dateFrom, ?string $dateTo, ?string $search)
     {
+        $postId   = (string) ($postId ?: 'all');
+        $status   = (string) ($status ?: 'all');
+        $dateFrom = trim((string) ($dateFrom ?? ''));
+        $dateTo   = trim((string) ($dateTo ?? ''));
+        $search   = trim((string) ($search ?? ''));
+
         $query = Application::with(['studentProfile.user', 'internshipPost', 'interview'])
             ->whereIn('internship_post_id', $postIds);
 

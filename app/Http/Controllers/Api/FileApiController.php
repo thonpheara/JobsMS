@@ -48,7 +48,7 @@ class FileApiController extends BaseApiController
         $filename = basename($resumePath);
 
         return response()->file($fullPath, [
-            'Content-Type'        => 'application/pdf',
+            'Content-Type'        => $this->detectResumeMime($filename),
             'Content-Disposition' => 'inline; filename="' . addcslashes($filename, '"\\') . '"',
         ]);
     }
@@ -81,8 +81,21 @@ class FileApiController extends BaseApiController
         $filename = basename($resumePath);
 
         return response()->file($fullPath, [
-            'Content-Type'        => 'application/pdf',
+            'Content-Type'        => $this->detectResumeMime($filename),
             'Content-Disposition' => 'inline; filename="' . addcslashes($filename, '"\\') . '"',
         ]);
+    }
+
+    /**
+     * Resolve an accurate MIME type from the resume filename extension.
+     */
+    private function detectResumeMime(string $filename): string
+    {
+        return match (strtolower(pathinfo($filename, PATHINFO_EXTENSION))) {
+            'pdf' => 'application/pdf',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'doc' => 'application/msword',
+            default => 'application/octet-stream',
+        };
     }
 }

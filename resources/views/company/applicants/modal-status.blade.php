@@ -56,7 +56,7 @@
             </div>
 
             <!-- Modal Form Body -->
-            <form :action="statusApp.updateUrl" method="POST" id="update-status-modal-form" class="px-6 py-6 sm:px-8 space-y-6">
+            <form :action="statusApp.updateUrl" method="POST" id="update-status-modal-form" class="px-6 py-6 sm:px-8 space-y-6 max-h-[82vh] overflow-y-auto">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="status" :value="statusApp.status">
@@ -152,6 +152,21 @@
                             </div>
                         </button>
 
+                        <!-- Send Job Offer -->
+                        <button type="button" 
+                                @click="statusApp.status = 'offered'"
+                                :class="statusApp.status === 'offered' ? 'border-indigo-500 bg-indigo-50/80 text-indigo-950 ring-2 ring-indigo-500/20 shadow-xs' : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'"
+                                class="p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-base">📩</span>
+                                <span class="w-2 h-2 rounded-full" :class="statusApp.status === 'offered' ? 'bg-indigo-600' : 'bg-transparent'"></span>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold block">Send Offer</span>
+                                <span class="text-[10px] text-slate-500">Salary &amp; start date</span>
+                            </div>
+                        </button>
+
                         <!-- Accepted -->
                         <button type="button" 
                                 @click="statusApp.status = 'accepted'"
@@ -163,7 +178,7 @@
                             </div>
                             <div>
                                 <span class="text-xs font-bold block">Accepted</span>
-                                <span class="text-[10px] text-slate-500">Offer extended</span>
+                                <span class="text-[10px] text-slate-500">Placement confirmed</span>
                             </div>
                         </button>
 
@@ -184,6 +199,101 @@
                     </div>
                 </div>
 
+                <!-- Interview Schedule Prompt (Shown when Interviewed is selected) -->
+                <div x-show="statusApp.status === 'interviewed'"
+                     x-transition
+                     class="p-4 rounded-2xl bg-purple-50/70 border border-purple-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-black uppercase tracking-wider text-purple-900 inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-calendar-check text-purple-600"></i>
+                            <span x-text="statusApp.hasInterview ? 'Interview Session Scheduled' : 'Schedule Interview Session'"></span>
+                        </span>
+                        <span class="text-[10px] font-semibold text-purple-700"
+                              x-text="statusApp.hasInterview ? 'Update or reschedule time below' : 'Set date, time &amp; link/location'"></span>
+                    </div>
+
+                    <template x-if="!statusApp.hasInterview">
+                        <div class="flex items-center justify-between gap-3 flex-wrap text-xs text-purple-900">
+                            <p class="leading-relaxed flex-1">
+                                Click <strong>Set Interview Schedule</strong> below to pick a date, time, and meeting link/location. Saving an interview automatically updates the stage to <strong>Interviewed</strong>.
+                            </p>
+                            <button type="submit"
+                                    class="text-[11px] font-bold text-purple-700 hover:text-purple-900 underline cursor-pointer whitespace-nowrap">
+                                Save stage without schedule
+                            </button>
+                        </div>
+                    </template>
+
+                    <template x-if="statusApp.hasInterview">
+                        <div class="flex items-center justify-between gap-3 flex-wrap text-xs text-purple-900">
+                            <span class="font-medium">An interview session is already attached to this candidate.</span>
+                            <button type="button"
+                                    @click="if (statusApp.rawApp) { statusModalOpen = false; openInterviewModal(statusApp.rawApp); }"
+                                    class="px-3 py-1.5 rounded-xl bg-white border border-purple-200 hover:bg-purple-100 text-purple-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                                <i class="fa-solid fa-calendar-pen text-[11px]"></i>
+                                <span>Edit / Reschedule</span>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Job Offer Details (Shown when Send Offer is selected) -->
+                <div x-show="statusApp.status === 'offered'"
+                     x-transition
+                     class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-indigo-900 inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-envelope-open-text text-indigo-600"></i>
+                            <span>Job Offer Terms</span>
+                        </span>
+                        <span class="text-[10px] font-semibold text-indigo-700">Student will accept or decline</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                Offered Salary ($/mo)
+                            </label>
+                            <input type="number"
+                                   step="10"
+                                   min="0"
+                                   name="offer_salary"
+                                   x-model="statusApp.offerSalary"
+                                   placeholder="e.g. 450"
+                                   class="w-full px-3 py-2 text-xs bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                Start Date
+                            </label>
+                            <input type="date"
+                                   name="offer_start_date"
+                                   x-model="statusApp.offerStartDate"
+                                   class="w-full px-3 py-2 text-xs bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                Offer Expiry (Optional)
+                            </label>
+                            <input type="date"
+                                   name="offer_expires_at"
+                                   x-model="statusApp.offerExpiresAt"
+                                   class="w-full px-3 py-2 text-xs bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Offer Notes / Benefits (Optional)
+                        </label>
+                        <textarea name="offer_notes"
+                                  x-model="statusApp.offerNotes"
+                                  rows="2"
+                                  placeholder="e.g. Working hours 8:00 AM - 5:00 PM, laptop provided, probation 3 months..."
+                                  class="w-full px-3 py-2 text-xs bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 resize-none"></textarea>
+                    </div>
+                </div>
+
                 <!-- Recruiter Feedback Note -->
                 <div>
                     <label for="modal-company-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
@@ -199,17 +309,36 @@
                 </div>
 
                 <!-- Modal Actions -->
-                <div class="pt-5 border-t border-slate-100 flex items-center justify-end gap-3">
-                    <button type="button" 
-                            @click="statusModalOpen = false"
-                            class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer">
-                        Cancel
+                <div class="pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                    <button type="button"
+                            x-show="statusApp.rawApp && ['pending', 'under_review', 'shortlisted'].includes(statusApp.status)"
+                            @click="if (statusApp.rawApp) { statusModalOpen = false; openInterviewModal(statusApp.rawApp); }"
+                            class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 font-bold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-calendar-plus text-xs"></i>
+                        <span>Set Schedule Now</span>
                     </button>
-                    <button type="submit"
-                            class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-md shadow-emerald-600/25 transition-all flex items-center gap-2 cursor-pointer">
-                        <i class="fa-solid fa-check text-xs"></i>
-                        <span>Save Stage</span>
-                    </button>
+
+                    <div class="flex items-center justify-end gap-3 ml-auto">
+                        <button type="button" 
+                                @click="statusModalOpen = false"
+                                class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition-colors cursor-pointer">
+                            Cancel
+                        </button>
+                        <button type="button"
+                                x-show="statusApp.status === 'interviewed' && !statusApp.hasInterview && statusApp.rawApp"
+                                @click="statusModalOpen = false; openInterviewModal(statusApp.rawApp)"
+                                class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs shadow-md shadow-indigo-600/25 transition-all flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-calendar-check text-xs"></i>
+                            <span>Set Interview Schedule</span>
+                        </button>
+                        <button type="submit"
+                                x-show="!(statusApp.status === 'interviewed' && !statusApp.hasInterview && statusApp.rawApp)"
+                                :class="statusApp.status === 'offered' ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/25' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25'"
+                                class="px-6 py-2.5 rounded-xl active:scale-95 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer">
+                            <i :class="statusApp.status === 'offered' ? 'fa-solid fa-paper-plane text-xs' : 'fa-solid fa-check text-xs'"></i>
+                            <span x-text="statusApp.status === 'offered' ? 'Send Job Offer' : 'Save Stage'"></span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>

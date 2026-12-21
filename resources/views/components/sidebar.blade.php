@@ -270,6 +270,11 @@
                 <i class="fa-solid fa-file-invoice w-4.5 h-4.5"></i>
                 Reports
             </a>
+            <a href="{{ route('admin.backups.index') }}" 
+               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.backups.*') ? $activeClass : $inactiveClass }}">
+                <i class="fa-solid fa-database w-4.5 h-4.5"></i>
+                Backups
+            </a>
             <a href="{{ route('admin.profile') }}" 
                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.profile*') ? $activeClass : $inactiveClass }}">
                 <i class="fa-solid fa-user-shield w-4.5 h-4.5"></i>

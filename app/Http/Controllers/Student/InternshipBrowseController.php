@@ -299,6 +299,91 @@ class InternshipBrowseController extends Controller
     }
 
     /**
+     * Accept a pending job offer from the host company.
+     */
+    public function acceptOffer(Application $application): RedirectResponse
+    {
+        $student = Auth::user()->studentProfile;
+
+        if (!$student || $application->student_profile_id !== $student->id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (!$application->canRespondToOffer()) {
+            return back()->with('error', 'This application does not have an active job offer to accept.');
+        }
+
+        $post = $application->internshipPost;
+        $maxSlots = max(1, (int) ($post?->slots ?? 1));
+        $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
+            ->where('status', 'accepted')
+            ->where('id', '!=', $application->id)
+            ->count();
+
+        if ($acceptedCount >= $maxSlots) {
+            return back()->with('error', "All slots for '{$post->title}' have already been filled.");
+        }
+
+        $application->update([
+            'status'             => 'accepted',
+            'offer_responded_at' => now(),
+        ]);
+
+        $companyUser = $post?->companyProfile?->user;
+        if ($companyUser) {
+            $companyUser->notify(new \App\Notifications\AppNotification(
+                title: 'Job Offer Accepted!',
+                message: Auth::user()->name . " accepted your job offer for '{$post->title}'.",
+                actionUrl: route('company.applicants.index'),
+                icon: 'fa-solid fa-handshake',
+                color: 'emerald'
+            ));
+        }
+
+        return back()->with('success', "Congratulations! You accepted the offer for '{$post->title}'.");
+    }
+
+    /**
+     * Decline a pending job offer from the host company.
+     */
+    public function declineOffer(Request $request, Application $application): RedirectResponse
+    {
+        $student = Auth::user()->studentProfile;
+
+        if (!$student || $application->student_profile_id !== $student->id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (!$application->canRespondToOffer()) {
+            return back()->with('error', 'This application does not have an active job offer to decline.');
+        }
+
+        $validated = $request->validate([
+            'offer_decline_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $application->update([
+            'status'               => 'declined',
+            'offer_responded_at'   => now(),
+            'offer_decline_reason' => $validated['offer_decline_reason'] ?? null,
+        ]);
+
+        $post = $application->internshipPost;
+        $companyUser = $post?->companyProfile?->user;
+        if ($companyUser) {
+            $companyUser->notify(new \App\Notifications\AppNotification(
+                title: 'Job Offer Declined',
+                message: Auth::user()->name . " declined the job offer for '{$post->title}'.",
+                actionUrl: route('company.applicants.index'),
+                icon: 'fa-solid fa-circle-xmark',
+                color: 'rose'
+            ));
+        }
+
+        return back()->with('success', "You have declined the offer for '{$post->title}'.");
+    }
+
+    /**
      * List all submitted applications for this student.
      */
     public function applications(Request $request): View
@@ -315,11 +400,13 @@ class InternshipBrowseController extends Controller
                 $q->where('status', 'interviewed')
                   ->orWhereHas('interview', fn ($iq) => $iq->whereIn('status', ['scheduled', 'confirmed', 'reschedule_requested']));
             })->count(),
-            'action_needed' => (clone $baseQuery)->whereHas('interview', function ($iq) {
-                $iq->where('status', 'scheduled')->where('confirmed_by_student', false);
+            'action_needed' => (clone $baseQuery)->where(function ($q) {
+                $q->where('status', 'offered')
+                  ->orWhere(fn ($sq) => $sq->where('status', 'interviewed')->doesntHave('interview'))
+                  ->orWhereHas('interview', fn ($iq) => $iq->where('status', 'scheduled')->where('confirmed_by_student', false));
             })->count(),
             'accepted'      => (clone $baseQuery)->where('status', 'accepted')->count(),
-            'closed'        => (clone $baseQuery)->whereIn('status', ['rejected', 'withdrawn'])->count(),
+            'closed'        => (clone $baseQuery)->whereIn('status', ['declined', 'rejected', 'withdrawn'])->count(),
         ];
 
         $query = clone $baseQuery;
@@ -333,11 +420,15 @@ class InternshipBrowseController extends Controller
                   ->orWhereHas('interview', fn ($iq) => $iq->whereIn('status', ['scheduled', 'confirmed', 'reschedule_requested']));
             });
         } elseif ($tab === 'action_needed') {
-            $query->whereHas('interview', fn ($iq) => $iq->where('status', 'scheduled')->where('confirmed_by_student', false));
+            $query->where(function ($q) {
+                $q->where('status', 'offered')
+                  ->orWhere(fn ($sq) => $sq->where('status', 'interviewed')->doesntHave('interview'))
+                  ->orWhereHas('interview', fn ($iq) => $iq->where('status', 'scheduled')->where('confirmed_by_student', false));
+            });
         } elseif ($tab === 'accepted') {
             $query->where('status', 'accepted');
         } elseif ($tab === 'closed') {
-            $query->whereIn('status', ['rejected', 'withdrawn']);
+            $query->whereIn('status', ['declined', 'rejected', 'withdrawn']);
         }
 
         if ($search = trim((string) $request->input('search'))) {

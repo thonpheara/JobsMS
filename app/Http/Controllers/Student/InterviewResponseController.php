@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\Application;
 use App\Models\Interview;
 use App\Notifications\AppNotification;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,124 @@ class InterviewResponseController extends Controller
             abort(403, 'Unauthorized.');
         }
 
+        return $this->performConfirm($request, $student, $interview);
+    }
+
+    /**
+     * Student confirms interview attendance by application (fallback when interviewed without an interview row).
+     */
+    public function confirmApplication(Request $request, Application $application): JsonResponse|RedirectResponse
+    {
+        $student = Auth::user()->studentProfile;
+
+        if ($application->student_profile_id !== $student?->id) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $interview = $this->resolveOrCreateApplicationInterview($application);
+        if (!$interview) {
+            if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
+                return response()->json(['success' => false, 'message' => 'No active interview session found for this application.'], 422);
+            }
+            return back()->withErrors(['interview' => 'No active interview session found for this application.']);
+        }
+
+        return $this->performConfirm($request, $student, $interview);
+    }
+
+    /**
+     * Student requests interview rescheduling.
+     */
+    public function reschedule(Request $request, Interview $interview): JsonResponse|RedirectResponse
+    {
+        $student = Auth::user()->studentProfile;
+
+        if ($interview->application->student_profile_id !== $student?->id) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $reason = $this->validateRescheduleReason($request);
+        if ($reason instanceof JsonResponse || $reason instanceof RedirectResponse) {
+            return $reason;
+        }
+
+        return $this->performReschedule($request, $student, $interview, $reason);
+    }
+
+    /**
+     * Student requests interview rescheduling by application (fallback when interviewed without an interview row).
+     */
+    public function rescheduleApplication(Request $request, Application $application): JsonResponse|RedirectResponse
+    {
+        $student = Auth::user()->studentProfile;
+
+        if ($application->student_profile_id !== $student?->id) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $reason = $this->validateRescheduleReason($request);
+        if ($reason instanceof JsonResponse || $reason instanceof RedirectResponse) {
+            return $reason;
+        }
+
+        $interview = $this->resolveOrCreateApplicationInterview($application);
+        if (!$interview) {
+            if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
+                return response()->json(['success' => false, 'message' => 'No active interview session found for this application.'], 422);
+            }
+            return back()->withErrors(['reschedule_reason' => 'No active interview session found for this application.']);
+        }
+
+        return $this->performReschedule($request, $student, $interview, $reason);
+    }
+
+    private function validateRescheduleReason(Request $request): string|JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'reschedule_reason' => ['nullable', 'string', 'max:1000'],
+            'reason'            => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $reason = trim((string) ($validated['reschedule_reason'] ?? $validated['reason'] ?? ''));
+        if ($reason === '') {
+            if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
+                return response()->json(['success' => false, 'message' => 'Please provide a reason for rescheduling.'], 422);
+            }
+            return back()->withErrors(['reschedule_reason' => 'Please provide a reason for the reschedule request.']);
+        }
+
+        return $reason;
+    }
+
+    private function resolveOrCreateApplicationInterview(Application $application): ?Interview
+    {
+        $application->loadMissing(['internshipPost.companyProfile.user', 'latestInterview']);
+
+        if ($application->latestInterview) {
+            $interview = $application->latestInterview;
+            $interview->setRelation('application', $application);
+            return $interview;
+        }
+
+        if (strtolower((string) $application->status) !== 'interviewed') {
+            return null;
+        }
+
+        $interview = $application->interviews()->create([
+            'scheduled_at'         => $application->reviewed_at ?? now(),
+            'meeting_type'         => 'in_person',
+            'location_or_link'     => $application->internshipPost?->location ?: 'Company Office',
+            'notes'                => $application->company_notes,
+            'status'               => 'scheduled',
+            'confirmed_by_student' => false,
+        ]);
+        $interview->setRelation('application', $application);
+
+        return $interview;
+    }
+
+    private function performConfirm(Request $request, $student, Interview $interview): JsonResponse|RedirectResponse
+    {
         $interview->update([
             'confirmed_by_student' => true,
             'confirmed_at'         => now(),
@@ -83,30 +202,8 @@ class InterviewResponseController extends Controller
         return back()->with('success', 'Thank you! Your interview attendance has been confirmed.');
     }
 
-    /**
-     * Student requests interview rescheduling.
-     */
-    public function reschedule(Request $request, Interview $interview): JsonResponse|RedirectResponse
+    private function performReschedule(Request $request, $student, Interview $interview, string $reason): JsonResponse|RedirectResponse
     {
-        $student = Auth::user()->studentProfile;
-
-        if ($interview->application->student_profile_id !== $student?->id) {
-            abort(403, 'Unauthorized.');
-        }
-
-        $validated = $request->validate([
-            'reschedule_reason' => ['nullable', 'string', 'max:1000'],
-            'reason'            => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $reason = $validated['reschedule_reason'] ?? $validated['reason'] ?? null;
-        if (!$reason || trim($reason) === '') {
-            if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
-                return response()->json(['success' => false, 'message' => 'Please provide a reason for rescheduling.'], 422);
-            }
-            return back()->withErrors(['reschedule_reason' => 'Please provide a reason for the reschedule request.']);
-        }
-
         $interview->update([
             'status'               => 'reschedule_requested',
             'confirmed_by_student' => false,

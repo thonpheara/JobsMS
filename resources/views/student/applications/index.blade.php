@@ -31,6 +31,22 @@
                  this.rescheduleModalOpen = true;
              },
 
+             // Offer Acceptance Workflow: Decline Offer Modal State
+             declineOfferModalOpen: false,
+             declineOfferUrl: '',
+             declineOfferJobTitle: '',
+             declineOfferCompanyName: '',
+             declineOfferReason: '',
+             declineOfferSubmitting: false,
+             openDeclineOfferModal(url, jobTitle, companyName) {
+                 this.declineOfferUrl = url;
+                 this.declineOfferJobTitle = jobTitle;
+                 this.declineOfferCompanyName = companyName;
+                 this.declineOfferReason = '';
+                 this.declineOfferSubmitting = false;
+                 this.declineOfferModalOpen = true;
+             },
+
              // Feature 1.8: Detail Modal State (Cover Letter & Resume Preview)
              detailModalOpen: false,
              detailTab: 'letter',
@@ -164,7 +180,9 @@
                                              Storage::disk('public')->exists($appResumePath));
 
                             $isRejected  = strtolower($app->status) === 'rejected';
+                            $isOffered   = strtolower($app->status) === 'offered';
                             $isAccepted  = strtolower($app->status) === 'accepted';
+                            $isDeclined  = strtolower($app->status) === 'declined';
                             $isWithdrawn = strtolower($app->status) === 'withdrawn';
                             $canWithdraw = $app->canBeWithdrawn();
                         @endphp
@@ -172,18 +190,31 @@
                         {{-- ─── Application Card ─── --}}
                         <div @class([
                                 'group relative rounded-2xl border bg-white p-4 sm:p-5 transition-all duration-200 hover:shadow-md',
+                                'border-indigo-300 bg-indigo-50/25 hover:border-indigo-400'       => $isOffered,
                                 'border-emerald-200 bg-emerald-50/30 hover:border-emerald-400/60' => $isAccepted,
-                                'border-rose-200 bg-rose-50/20 hover:border-rose-300'             => $isRejected,
+                                'border-rose-200 bg-rose-50/20 hover:border-rose-300'             => $isRejected || $isDeclined,
                                 'border-slate-200/60 bg-slate-50/40 opacity-75'                   => $isWithdrawn,
-                                'border-slate-200/80 hover:border-emerald-300/60'                 => !$isAccepted && !$isRejected && !$isWithdrawn,
+                                'border-slate-200/80 hover:border-emerald-300/60'                 => !$isOffered && !$isAccepted && !$isRejected && !$isDeclined && !$isWithdrawn,
                             ])>
 
-                            {{-- Accepted ribbon --}}
-                            @if ($isAccepted)
+                            {{-- Accepted / Offer ribbon --}}
+                            @if ($isOffered)
+                                <div class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1
+                                            rounded-full bg-indigo-600 text-white text-[10px] font-bold shadow-xs">
+                                    <i class="fa-solid fa-envelope-open-text text-[9px]"></i>
+                                    <span>Offer Received</span>
+                                </div>
+                            @elseif ($isAccepted)
                                 <div class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1
                                             rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-xs">
                                     <i class="fa-solid fa-trophy text-[9px]"></i>
                                     <span>Offer Accepted</span>
+                                </div>
+                            @elseif ($isDeclined)
+                                <div class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1
+                                            rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                                    <i class="fa-solid fa-handshake-slash text-[9px]"></i>
+                                    <span>Offer Declined</span>
                                 </div>
                             @elseif ($isWithdrawn)
                                 <div class="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1
@@ -271,26 +302,40 @@
                             </div>
 
                             {{-- ── Feature 2.4: Interview Invitation Card ── --}}
-                            @if ($app->interview)
+                            @if ($app->interview || $app->status === 'interviewed')
                                 @php
                                     $interview = $app->interview;
+                                    $ivStatus = $interview?->status ?? 'scheduled';
+                                    $ivConfirmed = (bool) ($interview?->confirmed_by_student ?? false);
+                                    $ivIsOnline = $interview ? $interview->isOnline() : false;
+                                    $ivScheduledAtText = $interview?->scheduled_at
+                                        ? $interview->scheduled_at->format('l, M d, Y \a\t g:i A')
+                                        : ($app->reviewed_at ? $app->reviewed_at->format('l, M d, Y \a\t g:i A') : 'Scheduled by Host Company');
+                                    $ivLocation = $interview?->location_or_link ?: ($app->internshipPost?->location ?? 'Company Office');
+                                    $ivNotes = $interview?->notes ?? $app->company_notes;
+                                    $ivConfirmRoute = $interview
+                                        ? route('student.interviews.confirm', $interview)
+                                        : route('student.applications.interview.confirm', $app);
+                                    $ivRescheduleRoute = $interview
+                                        ? route('student.interviews.reschedule', $interview)
+                                        : route('student.applications.interview.reschedule', $app);
                                 @endphp
-                                <div class="mb-4 p-4 rounded-2xl border transition-all {{ $interview->status === 'confirmed' ? 'bg-emerald-50/70 border-emerald-200' : ($interview->status === 'reschedule_requested' ? 'bg-amber-50/70 border-amber-200' : 'bg-indigo-50/70 border-indigo-200') }}">
+                                <div class="mb-4 p-4 rounded-2xl border transition-all {{ $ivStatus === 'confirmed' || $ivConfirmed ? 'bg-emerald-50/70 border-emerald-200' : ($ivStatus === 'reschedule_requested' ? 'bg-amber-50/70 border-amber-200' : 'bg-indigo-50/70 border-indigo-200') }}">
                                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                         <div class="flex items-start gap-3 min-w-0">
-                                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs {{ $interview->status === 'confirmed' ? 'bg-emerald-600 text-white' : ($interview->status === 'reschedule_requested' ? 'bg-amber-500 text-white' : 'bg-indigo-600 text-white') }}">
-                                                <i class="fa-solid {{ $interview->isOnline() ? 'fa-video' : 'fa-building' }} text-base"></i>
+                                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs {{ $ivStatus === 'confirmed' || $ivConfirmed ? 'bg-emerald-600 text-white' : ($ivStatus === 'reschedule_requested' ? 'bg-amber-500 text-white' : 'bg-indigo-600 text-white') }}">
+                                                <i class="fa-solid {{ $ivIsOnline ? 'fa-video' : 'fa-building' }} text-base"></i>
                                             </div>
                                             <div class="min-w-0">
                                                 <div class="flex items-center gap-2 flex-wrap">
                                                     <span class="text-xs font-black uppercase tracking-wider text-slate-800">
                                                         Interview Invitation
                                                     </span>
-                                                    @if ($interview->status === 'confirmed')
+                                                    @if ($ivStatus === 'confirmed' || $ivConfirmed)
                                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
                                                             <i class="fa-solid fa-circle-check text-[9px]"></i> Confirmed Attendance
                                                         </span>
-                                                    @elseif ($interview->status === 'reschedule_requested')
+                                                    @elseif ($ivStatus === 'reschedule_requested')
                                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
                                                             <i class="fa-solid fa-clock-rotate-left text-[9px]"></i> Reschedule Requested
                                                         </span>
@@ -302,17 +347,17 @@
                                                 </div>
                                                 <div class="mt-1 text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                                                     <i class="fa-solid fa-calendar-day text-indigo-600"></i>
-                                                    <span>{{ $interview->scheduled_at->format('l, M d, Y \a\t g:i A') }}</span>
+                                                    <span>{{ $ivScheduledAtText }}</span>
                                                     <span class="text-slate-300">•</span>
-                                                    <span class="text-slate-600 font-semibold">{{ $interview->isOnline() ? 'Online Video' : 'In-Person Office' }}</span>
+                                                    <span class="text-slate-600 font-semibold">{{ $ivIsOnline ? 'Online Video' : 'In-Person Office' }}</span>
                                                 </div>
                                             </div>
                                         </div>
 
                                         {{-- Action response buttons --}}
-                                        @if ($interview->status === 'scheduled' && !$interview->confirmed_by_student)
+                                        @if ($ivStatus === 'scheduled' && !$ivConfirmed)
                                             <div class="flex items-center gap-2 shrink-0">
-                                                <form action="{{ route('student.interviews.confirm', $interview) }}" method="POST">
+                                                <form action="{{ $ivConfirmRoute }}" method="POST">
                                                     @csrf
                                                     <button type="submit" 
                                                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
@@ -321,7 +366,7 @@
                                                     </button>
                                                 </form>
                                                 <button type="button"
-                                                        @click="openRescheduleModal('{{ route('student.interviews.reschedule', $interview) }}', '{{ addslashes($app->internshipPost->title) }}', '{{ addslashes($appComp->company_name) }}')"
+                                                        @click="openRescheduleModal('{{ $ivRescheduleRoute }}', '{{ addslashes($app->internshipPost->title) }}', '{{ addslashes($appComp->company_name) }}')"
                                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all cursor-pointer">
                                                     <i class="fa-solid fa-clock-rotate-left text-[11px] text-amber-600"></i>
                                                     <span>Reschedule</span>
@@ -333,27 +378,118 @@
                                     {{-- Location or Link & Notes --}}
                                     <div class="mt-3 pt-3 border-t border-slate-200/60 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                         <div class="flex items-start gap-2 min-w-0">
-                                            <span class="text-slate-400 font-semibold shrink-0">{{ $interview->isOnline() ? 'Link:' : 'Location:' }}</span>
-                                            @if ($interview->isOnline())
-                                                <a href="{{ $interview->location_or_link }}" target="_blank" class="text-indigo-600 hover:underline font-bold truncate flex items-center gap-1">
-                                                    <span class="truncate">{{ $interview->location_or_link }}</span>
+                                            <span class="text-slate-400 font-semibold shrink-0">{{ $ivIsOnline ? 'Link:' : 'Location:' }}</span>
+                                            @if ($ivIsOnline)
+                                                <a href="{{ $ivLocation }}" target="_blank" class="text-indigo-600 hover:underline font-bold truncate flex items-center gap-1">
+                                                    <span class="truncate">{{ $ivLocation }}</span>
                                                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px] shrink-0"></i>
                                                 </a>
                                             @else
-                                                <span class="text-slate-700 font-medium break-words">{{ $interview->location_or_link }}</span>
+                                                <span class="text-slate-700 font-medium break-words">{{ $ivLocation }}</span>
                                             @endif
                                         </div>
-                                        @if ($interview->notes)
+                                        @if ($ivNotes)
                                             <div class="flex items-start gap-2 sm:justify-end min-w-0">
                                                 <span class="text-slate-400 font-semibold shrink-0">Notes:</span>
-                                                <span class="text-slate-700 font-medium italic truncate max-w-xs" title="{{ $interview->notes }}">“{{ $interview->notes }}”</span>
+                                                <span class="text-slate-700 font-medium italic truncate max-w-xs" title="{{ $ivNotes }}">“{{ $ivNotes }}”</span>
                                             </div>
                                         @endif
                                     </div>
 
-                                    @if ($interview->status === 'reschedule_requested' && $interview->reschedule_reason)
+                                    @if ($ivStatus === 'reschedule_requested' && $interview?->reschedule_reason)
                                         <div class="mt-2.5 p-2 rounded-xl bg-amber-100/70 border border-amber-200/90 text-[11px] text-amber-900">
                                             <strong class="font-bold">Your reschedule note:</strong> {{ $interview->reschedule_reason }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+
+                            {{-- ── Job Offer Card (Offer Acceptance Workflow) ── --}}
+                            @if ($isOffered || ($isAccepted && $app->offer_sent_at) || $isDeclined)
+                                @php
+                                    $offerSalaryText = $app->offer_salary !== null
+                                        ? '$' . number_format((float) $app->offer_salary, 0) . '/mo'
+                                        : ($app->internshipPost->compensation_display ?? 'As discussed');
+                                    $offerStartText = $app->offer_start_date
+                                        ? $app->offer_start_date->format('M d, Y')
+                                        : 'To be coordinated';
+                                    $offerExpiryText = $app->offer_expires_at
+                                        ? $app->offer_expires_at->format('M d, Y')
+                                        : null;
+                                @endphp
+                                <div class="mb-4 p-4 rounded-2xl border transition-all {{ $isAccepted ? 'bg-emerald-50/70 border-emerald-200' : ($isDeclined ? 'bg-rose-50/70 border-rose-200' : 'bg-indigo-50/70 border-indigo-200') }}">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div class="flex items-start gap-3 min-w-0">
+                                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs {{ $isAccepted ? 'bg-emerald-600 text-white' : ($isDeclined ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white') }}">
+                                                <i class="fa-solid {{ $isAccepted ? 'fa-handshake' : ($isDeclined ? 'fa-handshake-slash' : 'fa-envelope-open-text') }} text-base"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-2 flex-wrap">
+                                                    <span class="text-xs font-black uppercase tracking-wider text-slate-800">
+                                                        Official Job Offer
+                                                    </span>
+                                                    @if ($isAccepted)
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                                                            <i class="fa-solid fa-circle-check text-[9px]"></i> Accepted
+                                                        </span>
+                                                    @elseif ($isDeclined)
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                                                            <i class="fa-solid fa-circle-xmark text-[9px]"></i> Declined
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">
+                                                            <i class="fa-solid fa-clock text-[9px]"></i> Response Needed
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                                <div class="mt-1.5 flex items-center gap-3 flex-wrap text-xs">
+                                                    <span class="font-bold text-emerald-700">
+                                                        <i class="fa-solid fa-money-bill-wave mr-1"></i>{{ $offerSalaryText }}
+                                                    </span>
+                                                    <span class="text-slate-300">•</span>
+                                                    <span class="font-semibold text-slate-800">
+                                                        <i class="fa-solid fa-calendar-check text-indigo-600 mr-1"></i>Start: {{ $offerStartText }}
+                                                    </span>
+                                                    @if ($offerExpiryText)
+                                                        <span class="text-slate-300">•</span>
+                                                        <span class="font-medium text-amber-700">
+                                                            Respond by {{ $offerExpiryText }}
+                                                        </span>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        @if ($isOffered)
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <form action="{{ route('student.applications.offer.accept', $app) }}" method="POST">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                                                        <i class="fa-solid fa-check text-[11px]"></i>
+                                                        <span>Accept Offer</span>
+                                                    </button>
+                                                </form>
+                                                <button type="button"
+                                                        @click="openDeclineOfferModal('{{ route('student.applications.offer.decline', $app) }}', '{{ addslashes($app->internshipPost->title) }}', '{{ addslashes($appComp->company_name) }}')"
+                                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-bold transition-all cursor-pointer">
+                                                    <i class="fa-solid fa-xmark text-[11px]"></i>
+                                                    <span>Decline</span>
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($app->offer_notes)
+                                        <div class="mt-3 pt-2.5 border-t border-slate-200/60 text-xs text-slate-700 leading-relaxed">
+                                            <span class="font-bold text-slate-500 uppercase text-[10px] tracking-wider block mb-0.5">Offer Terms &amp; Benefits</span>
+                                            {{ $app->offer_notes }}
+                                        </div>
+                                    @endif
+
+                                    @if ($isDeclined && $app->offer_decline_reason)
+                                        <div class="mt-2.5 p-2 rounded-xl bg-rose-100/70 border border-rose-200 text-[11px] text-rose-900">
+                                            <strong>Your decline reason:</strong> {{ $app->offer_decline_reason }}
                                         </div>
                                     @endif
                                 </div>
@@ -554,15 +690,17 @@
             </div>
         </div>
 
-        {{-- ─── Feature 2.4: Interview Reschedule Modal (Alpine.js) ─── --}}
-        <div x-show="rescheduleModalOpen"
+        {{-- ─── Feature 2.4: Interview Reschedule Modal (Shared Partial) ─── --}}
+        @include('student.partials.reschedule-modal')
+
+        {{-- ─── Offer Acceptance Workflow: Decline Offer Modal ─── --}}
+        <div x-show="declineOfferModalOpen"
              x-cloak
              class="fixed inset-0 z-50 overflow-y-auto"
-             aria-labelledby="modal-reschedule-title" role="dialog" aria-modal="true"
+             aria-labelledby="modal-decline-offer-title" role="dialog" aria-modal="true"
              style="display: none;">
-            
-            {{-- Backdrop --}}
-            <div x-show="rescheduleModalOpen"
+
+            <div x-show="declineOfferModalOpen"
                  x-transition:enter="ease-out duration-200"
                  x-transition:enter-start="opacity-0"
                  x-transition:enter-end="opacity-100"
@@ -570,10 +708,10 @@
                  x-transition:leave-start="opacity-100"
                  x-transition:leave-end="opacity-0"
                  class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-                 @click="rescheduleModalOpen = false"></div>
+                 @click="declineOfferModalOpen = false"></div>
 
             <div class="flex min-h-full items-end sm:items-center justify-center p-4 text-center">
-                <div x-show="rescheduleModalOpen"
+                <div x-show="declineOfferModalOpen"
                      x-transition:enter="ease-out duration-200"
                      x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                      x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
@@ -584,54 +722,49 @@
                      class="relative transform overflow-hidden rounded-3xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg p-6 border border-slate-100">
 
                     <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                            <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+                        <div class="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-handshake-slash text-lg"></i>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <h3 class="text-base font-black text-slate-900 tracking-tight" id="modal-reschedule-title">
-                                Request Interview Reschedule
+                            <h3 class="text-base font-black text-slate-900 tracking-tight" id="modal-decline-offer-title">
+                                Decline Job Offer?
                             </h3>
                             <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                Let <strong class="text-slate-900" x-text="rescheduleCompanyName"></strong> know why you cannot make the scheduled time for <strong class="text-slate-900" x-text="rescheduleJobTitle"></strong> and suggest alternative times you are available.
+                                Let <strong class="text-slate-900" x-text="declineOfferCompanyName"></strong> know if you are declining the offer for <strong class="text-slate-900" x-text="declineOfferJobTitle"></strong>. This will release your slot.
                             </p>
                         </div>
                     </div>
 
-                    <form :action="rescheduleUrl" method="POST" @submit="rescheduleSubmitting = true" class="mt-5 space-y-4">
+                    <form :action="declineOfferUrl" method="POST" @submit="declineOfferSubmitting = true" class="mt-5 space-y-4">
                         @csrf
                         <div>
-                            <label for="reschedule-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                                Reason & Proposed Availability <span class="text-rose-500">*</span>
+                            <label for="offer-decline-reason" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                                Reason (Optional)
                             </label>
-                            <textarea id="reschedule-reason"
-                                      name="reschedule_reason" 
-                                      x-model="rescheduleReason"
-                                      required
-                                      rows="4"
-                                      minlength="10"
+                            <textarea id="offer-decline-reason"
+                                      name="offer_decline_reason"
+                                      x-model="declineOfferReason"
+                                      rows="3"
                                       maxlength="1000"
-                                      placeholder="e.g. I have a university final exam scheduled during this time slot. Would it be possible to reschedule to Friday afternoon or next Monday after 2:00 PM?"
-                                      class="w-full px-4 py-3 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-slate-900 transition-all placeholder-slate-400 resize-none"></textarea>
-                            <p class="text-[11px] text-slate-400 mt-1">Please provide a polite explanation and alternative dates/times.</p>
+                                      placeholder="e.g. Accepted another opportunity, schedule conflict with university classes..."
+                                      class="w-full px-4 py-3 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-slate-900 transition-all placeholder-slate-400 resize-none"></textarea>
                         </div>
 
                         <div class="pt-2 flex items-center justify-end gap-2.5">
                             <button type="button"
-                                    @click="rescheduleModalOpen = false"
-                                    :disabled="rescheduleSubmitting"
+                                    @click="declineOfferModalOpen = false"
+                                    :disabled="declineOfferSubmitting"
                                     class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer">
                                 Cancel
                             </button>
                             <button type="submit"
-                                    :disabled="rescheduleSubmitting || rescheduleReason.trim().length < 10"
-                                    class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
-                                <i class="fa-solid fa-spinner animate-spin text-xs" x-show="rescheduleSubmitting" style="display: none;"></i>
-                                <i class="fa-solid fa-paper-plane text-xs" x-show="!rescheduleSubmitting"></i>
-                                <span x-text="rescheduleSubmitting ? 'Sending Request...' : 'Send Reschedule Request'"></span>
+                                    :disabled="declineOfferSubmitting"
+                                    class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+                                <i class="fa-solid fa-spinner animate-spin text-xs" x-show="declineOfferSubmitting" style="display: none;"></i>
+                                <span x-text="declineOfferSubmitting ? 'Declining...' : 'Confirm Decline'"></span>
                             </button>
                         </div>
                     </form>
-
                 </div>
             </div>
         </div>

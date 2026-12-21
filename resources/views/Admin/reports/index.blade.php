@@ -93,7 +93,9 @@
                              statusVal: '{{ $status }}',
                              options: [
                                  { value: 'all', label: 'All Statuses', dot: 'bg-slate-400' },
+                                 { value: 'offered', label: 'Offer Sent', dot: 'bg-indigo-600 ring-2 ring-indigo-100' },
                                  { value: 'accepted', label: 'Accepted', dot: 'bg-emerald-500 ring-2 ring-emerald-100' },
+                                 { value: 'declined', label: 'Offer Declined', dot: 'bg-rose-500 ring-2 ring-rose-100' },
                                  { value: 'shortlisted', label: 'Shortlisted', dot: 'bg-indigo-500 ring-2 ring-indigo-100' },
                                  { value: 'interviewed', label: 'Interviewed', dot: 'bg-amber-500 ring-2 ring-amber-100' },
                                  { value: 'under_review', label: 'Under Review', dot: 'bg-purple-500 ring-2 ring-purple-100' },

@@ -91,6 +91,22 @@ class StudentApiController extends BaseApiController
             $rankedPosts = $rankedPosts->concat($fallbacks);
         }
 
+        $upcomingInterviews = collect();
+        $upcomingInterviewsCount = 0;
+        if (class_exists(\App\Models\Interview::class)) {
+            $upcomingQuery = \App\Models\Interview::with(['application.internshipPost.companyProfile.user'])
+                ->whereHas('application', function ($q) use ($student) {
+                    $q->where('student_profile_id', $student->id)
+                        ->whereNotIn('status', ['offered', 'accepted', 'declined', 'rejected', 'withdrawn']);
+                })
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->where('scheduled_at', '>=', now()->subHours(2))
+                ->orderBy('scheduled_at', 'asc');
+
+            $upcomingInterviewsCount = (clone $upcomingQuery)->count();
+            $upcomingInterviews = $upcomingQuery->take(2)->get();
+        }
+
         return $this->sendResponse([
             'student' => $student,
             'stats'   => [
@@ -99,9 +115,11 @@ class StudentApiController extends BaseApiController
                 'shortlisted'        => $shortlistedCount,
                 'accepted'           => $acceptedCount,
             ],
-            'recent_applications' => $recentApplications,
-            'recommended_posts'   => $rankedPosts,
-            'featured_posts'      => $rankedPosts, // Backwards-compatible alias for existing Android clients
+            'upcoming_interviews'       => $upcomingInterviews,
+            'upcoming_interviews_count' => $upcomingInterviewsCount,
+            'recent_applications'       => $recentApplications,
+            'recommended_posts'         => $rankedPosts,
+            'featured_posts'            => $rankedPosts, // Backwards-compatible alias for existing Android clients
         ], 'Dashboard loaded successfully.');
     }
 
@@ -595,6 +613,105 @@ class StudentApiController extends BaseApiController
     }
 
     /**
+     * Accept a pending job offer from a company.
+     */
+    public function acceptOffer(Request $request, int $id): JsonResponse
+    {
+        $student = $request->user()->studentProfile;
+        $application = Application::with('internshipPost.companyProfile.user')
+            ->where('student_profile_id', $student?->id)
+            ->find($id);
+
+        if (!$application) {
+            return $this->sendError('Application not found.', [], 404);
+        }
+
+        if (!$application->canRespondToOffer()) {
+            return $this->sendError('This application does not have a pending job offer.', [
+                'current_status' => $application->status,
+            ], 422);
+        }
+
+        $post = $application->internshipPost;
+        $maxSlots = max(1, (int) ($post?->slots ?? 1));
+        $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
+            ->where('status', 'accepted')
+            ->where('id', '!=', $application->id)
+            ->count();
+
+        if ($acceptedCount >= $maxSlots) {
+            return $this->sendError("All slots for '{$post->title}' have already been filled.", [], 422);
+        }
+
+        $application->update([
+            'status'             => 'accepted',
+            'offer_responded_at' => now(),
+        ]);
+
+        $companyUser = $post?->companyProfile?->user;
+        if ($companyUser) {
+            $companyUser->notify(new AppNotification(
+                title: 'Job Offer Accepted!',
+                message: $request->user()->name . " accepted your job offer for '{$post->title}'.",
+                actionUrl: route('company.applicants.index'),
+                icon: 'fa-solid fa-handshake',
+                color: 'emerald'
+            ));
+        }
+
+        return $this->sendResponse($application->fresh(['internshipPost.companyProfile']), 'Job offer accepted! Congratulations.');
+    }
+
+    /**
+     * Decline a pending job offer from a company.
+     */
+    public function declineOffer(Request $request, int $id): JsonResponse
+    {
+        $student = $request->user()->studentProfile;
+        $application = Application::with('internshipPost.companyProfile.user')
+            ->where('student_profile_id', $student?->id)
+            ->find($id);
+
+        if (!$application) {
+            return $this->sendError('Application not found.', [], 404);
+        }
+
+        if (!$application->canRespondToOffer()) {
+            return $this->sendError('This application does not have a pending job offer.', [
+                'current_status' => $application->status,
+            ], 422);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'offer_decline_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation failed', $validator->errors(), 422);
+        }
+
+        $application->update([
+            'status'               => 'declined',
+            'offer_responded_at'   => now(),
+            'offer_decline_reason' => $request->input('offer_decline_reason'),
+        ]);
+
+        $post = $application->internshipPost;
+        $companyUser = $post?->companyProfile?->user;
+        if ($companyUser) {
+            $companyUser->notify(new AppNotification(
+                title: 'Job Offer Declined',
+                message: $request->user()->name . " declined the job offer for '{$post->title}'.",
+                actionUrl: route('company.applicants.index'),
+                icon: 'fa-solid fa-circle-xmark',
+                color: 'rose'
+            ));
+        }
+
+        return $this->sendResponse($application->fresh(['internshipPost.companyProfile']), 'Job offer declined.');
+    }
+
+    /**
      * Get student's bookmarked / saved jobs (Feature 1.2).
      */
     public function bookmarks(Request $request): JsonResponse
@@ -711,55 +828,29 @@ class StudentApiController extends BaseApiController
             return $this->sendError('Interview not found or unauthorized.', [], 404);
         }
 
-        $interview->update([
-            'confirmed_by_student' => true,
-            'confirmed_at'         => now(),
-            'status'               => 'confirmed',
-        ]);
+        return $this->performConfirmInterview($request, $student, $interview);
+    }
 
-        $companyUser = $interview->application->internshipPost->companyProfile?->user;
-        $studentName = $request->user()->name;
-        $postTitle = $interview->application->internshipPost->title;
+    /**
+     * Confirm an interview attendance by application ID (fallback when status is interviewed without an interview row).
+     */
+    public function confirmApplicationInterview(Request $request, int $id): JsonResponse
+    {
+        $student = $request->user()->studentProfile;
+        $application = Application::with(['internshipPost.companyProfile.user', 'latestInterview'])
+            ->where('student_profile_id', $student?->id)
+            ->find($id);
 
-        $companyUser?->notify(new \App\Notifications\AppNotification(
-            title: 'Interview Confirmed ✓',
-            message: "{$studentName} has confirmed their interview attendance for '{$postTitle}'.",
-            actionUrl: route('company.applicants.index', ['post_id' => $interview->application->internship_post_id]),
-            icon: 'fa-solid fa-circle-check',
-            color: 'emerald'
-        ));
-
-        // Post into Chat Conversation
-        $application = $interview->application;
-        $companyProfile = $application->internshipPost->companyProfile;
-        if ($companyProfile) {
-            $conversation = \App\Models\Conversation::firstOrCreate(
-                [
-                    'student_profile_id' => $student->id,
-                    'company_profile_id' => $companyProfile->id,
-                    'application_id'     => $application->id,
-                ],
-                [
-                    'subject'         => 'Applicant: ' . $studentName . ' (' . $application->internshipPost->title . ')',
-                    'last_message_at' => now(),
-                ]
-            );
-
-            $scheduledDateStr = $interview->scheduled_at ? $interview->scheduled_at->format('M d, Y \a\t g:i A') : 'N/A';
-            $chatMessage = $conversation->messages()->create([
-                'sender_id' => $request->user()->id,
-                'body'      => "✓ [Interview Confirmed]\nI have confirmed my attendance for the interview session on {$scheduledDateStr}. Thank you!",
-                'is_read'   => false,
-            ]);
-
-            $conversation->update(['last_message_at' => now()]);
-
-            try {
-                broadcast(new \App\Events\MessageSent($chatMessage))->toOthers();
-            } catch (\Throwable $e) {}
+        if (!$application) {
+            return $this->sendError('Application not found or unauthorized.', [], 404);
         }
 
-        return $this->sendResponse($interview->fresh(), 'Interview attendance confirmed successfully.');
+        $interview = $this->resolveOrCreateApplicationInterview($application);
+        if (!$interview) {
+            return $this->sendError('No active interview session found for this application.', [], 422);
+        }
+
+        return $this->performConfirmInterview($request, $student, $interview);
     }
 
     /**
@@ -785,26 +876,88 @@ class StudentApiController extends BaseApiController
             return $this->sendError('Validation failed', ['reschedule_reason' => ['The reschedule reason cannot exceed 1000 characters.']], 422);
         }
 
-        $interview->update([
-            'status'               => 'reschedule_requested',
+        return $this->performRescheduleInterview($request, $student, $interview, trim($reason));
+    }
+
+    /**
+     * Request an interview reschedule by application ID (fallback when status is interviewed without an interview row).
+     */
+    public function rescheduleApplicationInterview(Request $request, int $id): JsonResponse
+    {
+        $reason = $request->input('reschedule_reason') ?: $request->input('reason');
+
+        if (!$reason || trim($reason) === '') {
+            return $this->sendError('Validation failed', ['reschedule_reason' => ['The reschedule reason field is required.']], 422);
+        }
+
+        if (strlen($reason) > 1000) {
+            return $this->sendError('Validation failed', ['reschedule_reason' => ['The reschedule reason cannot exceed 1000 characters.']], 422);
+        }
+
+        $student = $request->user()->studentProfile;
+        $application = Application::with(['internshipPost.companyProfile.user', 'latestInterview'])
+            ->where('student_profile_id', $student?->id)
+            ->find($id);
+
+        if (!$application) {
+            return $this->sendError('Application not found or unauthorized.', [], 404);
+        }
+
+        $interview = $this->resolveOrCreateApplicationInterview($application);
+        if (!$interview) {
+            return $this->sendError('No active interview session found for this application.', [], 422);
+        }
+
+        return $this->performRescheduleInterview($request, $student, $interview, trim($reason));
+    }
+
+    private function resolveOrCreateApplicationInterview(Application $application): ?\App\Models\Interview
+    {
+        if ($application->latestInterview) {
+            $interview = $application->latestInterview;
+            $interview->setRelation('application', $application);
+            return $interview;
+        }
+
+        if (strtolower((string) $application->status) !== 'interviewed') {
+            return null;
+        }
+
+        $interview = $application->interviews()->create([
+            'scheduled_at'         => $application->reviewed_at ?? now(),
+            'meeting_type'         => 'in_person',
+            'location_or_link'     => $application->internshipPost?->location ?: 'Company Office',
+            'notes'                => $application->company_notes,
+            'status'               => 'scheduled',
             'confirmed_by_student' => false,
-            'reschedule_reason'    => $reason,
+        ]);
+        $interview->setRelation('application', $application);
+
+        return $interview;
+    }
+
+    private function performConfirmInterview(Request $request, $student, \App\Models\Interview $interview): JsonResponse
+    {
+        $interview->update([
+            'confirmed_by_student' => true,
+            'confirmed_at'         => now(),
+            'status'               => 'confirmed',
         ]);
 
-        $companyUser = $interview->application->internshipPost->companyProfile?->user;
+        $application = $interview->application;
+        $companyUser = $application->internshipPost->companyProfile?->user;
         $studentName = $request->user()->name;
-        $postTitle = $interview->application->internshipPost->title;
+        $postTitle = $application->internshipPost->title;
 
         $companyUser?->notify(new \App\Notifications\AppNotification(
-            title: 'Interview Reschedule Requested ↺',
-            message: "{$studentName} requested to reschedule their interview for '{$postTitle}'. Reason: {$reason}",
-            actionUrl: route('company.applicants.index', ['post_id' => $interview->application->internship_post_id]),
-            icon: 'fa-solid fa-clock-rotate-left',
-            color: 'amber'
+            title: 'Interview Confirmed ✓',
+            message: "{$studentName} has confirmed their interview attendance for '{$postTitle}'.",
+            actionUrl: route('company.applicants.index', ['post_id' => $application->internship_post_id]),
+            icon: 'fa-solid fa-circle-check',
+            color: 'emerald'
         ));
 
         // Post into Chat Conversation
-        $application = $interview->application;
         $companyProfile = $application->internshipPost->companyProfile;
         if ($companyProfile) {
             $conversation = \App\Models\Conversation::firstOrCreate(
@@ -814,7 +967,60 @@ class StudentApiController extends BaseApiController
                     'application_id'     => $application->id,
                 ],
                 [
-                    'subject'         => 'Applicant: ' . $studentName . ' (' . $application->internshipPost->title . ')',
+                    'subject'         => 'Applicant: ' . $studentName . ' (' . $postTitle . ')',
+                    'last_message_at' => now(),
+                ]
+            );
+
+            $scheduledDateStr = $interview->scheduled_at ? $interview->scheduled_at->format('M d, Y \a\t g:i A') : 'N/A';
+            $chatMessage = $conversation->messages()->create([
+                'sender_id' => $request->user()->id,
+                'body'      => "✓ [Interview Confirmed]\nI have confirmed my attendance for the interview session on {$scheduledDateStr}. Thank you!",
+                'is_read'   => false,
+            ]);
+
+            $conversation->update(['last_message_at' => now()]);
+
+            try {
+                broadcast(new \App\Events\MessageSent($chatMessage))->toOthers();
+            } catch (\Throwable $e) {}
+        }
+
+        return $this->sendResponse($interview->fresh(), 'Interview attendance confirmed successfully.');
+    }
+
+    private function performRescheduleInterview(Request $request, $student, \App\Models\Interview $interview, string $reason): JsonResponse
+    {
+        $interview->update([
+            'status'               => 'reschedule_requested',
+            'confirmed_by_student' => false,
+            'reschedule_reason'    => $reason,
+        ]);
+
+        $application = $interview->application;
+        $companyUser = $application->internshipPost->companyProfile?->user;
+        $studentName = $request->user()->name;
+        $postTitle = $application->internshipPost->title;
+
+        $companyUser?->notify(new \App\Notifications\AppNotification(
+            title: 'Interview Reschedule Requested ↺',
+            message: "{$studentName} requested to reschedule their interview for '{$postTitle}'. Reason: {$reason}",
+            actionUrl: route('company.applicants.index', ['post_id' => $application->internship_post_id]),
+            icon: 'fa-solid fa-clock-rotate-left',
+            color: 'amber'
+        ));
+
+        // Post into Chat Conversation
+        $companyProfile = $application->internshipPost->companyProfile;
+        if ($companyProfile) {
+            $conversation = \App\Models\Conversation::firstOrCreate(
+                [
+                    'student_profile_id' => $student->id,
+                    'company_profile_id' => $companyProfile->id,
+                    'application_id'     => $application->id,
+                ],
+                [
+                    'subject'         => 'Applicant: ' . $studentName . ' (' . $postTitle . ')',
                     'last_message_at' => now(),
                 ]
             );

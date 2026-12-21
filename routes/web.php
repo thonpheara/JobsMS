@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminProfileController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CompanyVerificationController;
 use App\Http\Controllers\Admin\PostApprovalController;
 use App\Http\Controllers\Admin\ReportController;
@@ -75,6 +76,8 @@ Route::prefix('student')->as('student.')->middleware(['auth', 'role:student'])->
     Route::post('/posts/{post}/apply', [InternshipBrowseController::class, 'apply'])->name('posts.apply');
     Route::get('/applications', [InternshipBrowseController::class, 'applications'])->name('applications.index');
     Route::post('/applications/{application}/withdraw', [InternshipBrowseController::class, 'withdraw'])->name('applications.withdraw');
+    Route::post('/applications/{application}/offer/accept', [InternshipBrowseController::class, 'acceptOffer'])->name('applications.offer.accept');
+    Route::post('/applications/{application}/offer/decline', [InternshipBrowseController::class, 'declineOffer'])->name('applications.offer.decline');
 
     // Company Public Profile (Feature 1.6)
     Route::get('/companies/{company}', [CompanyPublicController::class, 'show'])->name('companies.show');
@@ -95,6 +98,8 @@ Route::prefix('student')->as('student.')->middleware(['auth', 'role:student'])->
     // Interviews (Feature 2.4 - Confirm / Reschedule)
     Route::post('/interviews/{interview}/confirm', [\App\Http\Controllers\Student\InterviewResponseController::class, 'confirm'])->name('interviews.confirm');
     Route::post('/interviews/{interview}/reschedule', [\App\Http\Controllers\Student\InterviewResponseController::class, 'reschedule'])->name('interviews.reschedule');
+    Route::post('/applications/{application}/interview/confirm', [\App\Http\Controllers\Student\InterviewResponseController::class, 'confirmApplication'])->name('applications.interview.confirm');
+    Route::post('/applications/{application}/interview/reschedule', [\App\Http\Controllers\Student\InterviewResponseController::class, 'rescheduleApplication'])->name('applications.interview.reschedule');
 });
 
 // ==========================================
@@ -161,6 +166,14 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'role:admin'])->group(
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export-csv', [ReportController::class, 'exportCsv'])->name('reports.exportCsv');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+
+    // System Backups & Recovery
+    Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::post('/backups', [BackupController::class, 'store'])->name('backups.store');
+    Route::get('/backups/download', [BackupController::class, 'download'])->name('backups.download');
+    Route::post('/backups/restore', [BackupController::class, 'restore'])->name('backups.restore');
+    Route::post('/backups/cleanup', [BackupController::class, 'cleanup'])->name('backups.cleanup');
+    Route::delete('/backups', [BackupController::class, 'destroy'])->name('backups.destroy');
 
     // Admin Profile & Avatar Management
     Route::get('/profile', [AdminProfileController::class, 'show'])->name('profile');

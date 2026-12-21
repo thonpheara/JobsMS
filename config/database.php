@@ -62,6 +62,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            'dump' => array_filter([
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH'),
+                'use_single_transaction' => true,
+                'skip_ssl' => env('DB_DUMP_SKIP_SSL', true),
+                'timeout' => 300,
+            ], fn ($value) => $value !== null && $value !== ''),
         ],
 
         'mariadb' => [
@@ -82,6 +88,12 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            'dump' => array_filter([
+                'dump_binary_path' => env('DB_DUMP_BINARY_PATH'),
+                'use_single_transaction' => true,
+                'skip_ssl' => env('DB_DUMP_SKIP_SSL', true),
+                'timeout' => 300,
+            ], fn ($value) => $value !== null && $value !== ''),
         ],
 
         'pgsql' => [

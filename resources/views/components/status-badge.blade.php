@@ -29,6 +29,16 @@
             'dot' => 'bg-[#059669]',
             'label' => ucfirst(str_replace('_', ' ', $normalized)),
         ],
+        'offered' => [
+            'classes' => 'bg-indigo-50 text-indigo-800 border-indigo-200 ring-indigo-500/10',
+            'dot' => 'bg-indigo-600',
+            'label' => 'Offer Sent',
+        ],
+        'declined' => [
+            'classes' => 'bg-rose-50 text-rose-800 border-rose-200 ring-rose-500/10',
+            'dot' => 'bg-rose-500',
+            'label' => 'Offer Declined',
+        ],
         'rejected', 'ineligible', 'terminated' => [
             'classes' => 'bg-rose-50 text-rose-800 border-rose-200 ring-rose-500/10',
             'dot' => 'bg-rose-500',

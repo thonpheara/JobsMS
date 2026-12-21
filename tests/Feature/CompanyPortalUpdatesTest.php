@@ -359,4 +359,194 @@ class CompanyPortalUpdatesTest extends TestCase
 
         $this->assertNotNull($this->company->fresh()->cover_url);
     }
+
+    public function test_active_listings_counts_exclude_expired_posts_and_count_all_job_types(): void
+    {
+        // Active full_time & contract jobs (should be counted in active_posts and active_jobs)
+        InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'Full-Time Laravel Developer',
+            'slug'               => 'full-time-laravel-dev-' . uniqid(),
+            'category'           => 'IT / Software',
+            'type'               => 'on_site',
+            'opportunity_type'   => 'full_time',
+            'experience_level'   => 'entry_level',
+            'location'           => 'Phnom Penh',
+            'slots'              => 2,
+            'deadline'           => now()->addDays(10),
+            'description'        => 'Build scalable Laravel backends.',
+            'requirements'       => 'PHP, Laravel',
+            'status'             => 'approved',
+        ]);
+
+        InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'Contract UI/UX Designer',
+            'slug'               => 'contract-uiux-designer-' . uniqid(),
+            'category'           => 'Design',
+            'type'               => 'remote',
+            'opportunity_type'   => 'contract',
+            'experience_level'   => 'junior',
+            'location'           => 'Siem Reap',
+            'slots'              => 1,
+            'deadline'           => now()->addDays(15),
+            'description'        => 'Design mobile and web experiences.',
+            'requirements'       => 'Figma',
+            'status'             => 'approved',
+        ]);
+
+        // Expired approved posts (must NOT be counted as active)
+        InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'Expired Intern Role',
+            'slug'               => 'expired-intern-role-' . uniqid(),
+            'category'           => 'IT / Software',
+            'type'               => 'on_site',
+            'opportunity_type'   => 'internship',
+            'location'           => 'Phnom Penh',
+            'duration_weeks'     => 12,
+            'slots'              => 1,
+            'deadline'           => now()->subDays(3),
+            'description'        => 'Expired internship post.',
+            'requirements'       => 'None',
+            'status'             => 'approved',
+        ]);
+
+        InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'Expired Full-Time Role',
+            'slug'               => 'expired-full-time-role-' . uniqid(),
+            'category'           => 'IT / Software',
+            'type'               => 'on_site',
+            'opportunity_type'   => 'full_time',
+            'location'           => 'Phnom Penh',
+            'slots'              => 1,
+            'deadline'           => now()->subDay(),
+            'description'        => 'Expired job post.',
+            'requirements'       => 'None',
+            'status'             => 'approved',
+        ]);
+
+        // Web dashboard: 3 active (1 internship + 2 jobs) out of 5 total
+        $webDashboard = $this->actingAs($this->companyUser)->get(route('company.dashboard'));
+        $webDashboard->assertStatus(200);
+        $stats = $webDashboard->viewData('stats');
+        $this->assertEquals(5, $stats['total_posts']);
+        $this->assertEquals(3, $stats['active_posts']);
+        $this->assertEquals(1, $stats['active_internships']);
+        $this->assertEquals(2, $stats['active_jobs']);
+        $webDashboard->assertSee('1 Interns');
+        $webDashboard->assertSee('2 Jobs');
+
+        // Web profile: 3 Active Listings
+        $this->actingAs($this->companyUser)
+            ->get(route('company.profile'))
+            ->assertStatus(200)
+            ->assertSee('3 Active Listings');
+
+        // API dashboard & profile agree on 3 active_posts / 5 total_posts
+        Sanctum::actingAs($this->companyUser);
+        $this->getJson('/api/company/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('data.stats.total_posts', 5)
+            ->assertJsonPath('data.stats.active_posts', 3);
+
+        $this->getJson('/api/company/profile')
+            ->assertStatus(200)
+            ->assertJsonPath('data.active_posts_count', 3);
+    }
+
+    public function test_company_reports_kpis_follow_filters_and_include_offer_statuses_across_web_api_and_admin(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'active']);
+
+        $secondPost = InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'UI/UX Designer Role',
+            'slug'               => 'ui-ux-designer-role-report',
+            'description'        => 'Design UI',
+            'location'           => 'Siem Reap',
+            'type'               => 'on_site',
+            'opportunity_type'   => 'contract',
+            'status'             => 'approved',
+            'deadline'           => now()->addDays(20),
+        ]);
+
+        $student2User = User::factory()->create(['role' => 'student', 'name' => 'Dara Offered', 'email' => 'dara.offer@test.com']);
+        $student2 = StudentProfile::create(['user_id' => $student2User->id, 'major' => 'Design', 'gpa' => 3.70]);
+
+        $student3User = User::factory()->create(['role' => 'student', 'name' => 'Vanna Hired', 'email' => 'vanna.hired@test.com']);
+        $student3 = StudentProfile::create(['user_id' => $student3User->id, 'major' => 'Design', 'gpa' => 3.90]);
+
+        Application::create([
+            'internship_post_id' => $secondPost->id,
+            'student_profile_id' => $student2->id,
+            'status'             => 'offered',
+            'offer_salary'       => 450,
+            'offer_start_date'   => now()->addWeeks(2)->toDateString(),
+            'applied_at'         => now(),
+        ]);
+
+        Application::create([
+            'internship_post_id' => $secondPost->id,
+            'student_profile_id' => $student3->id,
+            'status'             => 'accepted',
+            'applied_at'         => now(),
+        ]);
+
+        // Unfiltered Company Report: 3 total (1 shortlisted, 1 offered, 1 accepted) => 33.3%
+        $unfiltered = $this->actingAs($this->companyUser)->get(route('company.reports.index'));
+        $unfiltered->assertOk();
+        $unfiltered->assertSee('Offer Sent');
+        $unfiltered->assertSee('Offer Declined');
+        $this->assertEquals(3, $unfiltered->viewData('stats')['total_applications']);
+
+        // Filtered by secondPost with empty GET params (ConvertEmptyStringsToNull -> null): 2 total, 50% hire rate
+        $filtered = $this->actingAs($this->companyUser)
+            ->get(route('company.reports.index', [
+                'post_id'   => $secondPost->id,
+                'status'    => '',
+                'date_from' => '',
+                'date_to'   => '',
+                'search'    => '',
+            ]));
+        $filtered->assertOk();
+        $stats = $filtered->viewData('stats');
+        $this->assertEquals(2, $stats['total_applications']);
+        $this->assertEquals(0, $stats['total_shortlisted']);
+        $this->assertEquals(1, $stats['total_accepted']);
+        $this->assertEquals(50.0, $stats['hire_rate']);
+        $filtered->assertSee('Export CSV (2)');
+
+        // Filter by offered status on Company Report & Print
+        $offeredPage = $this->actingAs($this->companyUser)
+            ->get(route('company.reports.index', ['status' => 'offered']));
+        $offeredPage->assertOk();
+        $offeredPage->assertSee('Dara Offered');
+        $offeredPage->assertDontSee('Vanna Hired');
+
+        $printPage = $this->actingAs($this->companyUser)
+            ->get(route('company.reports.print', ['post_id' => $secondPost->id]));
+        $printPage->assertOk();
+        $printPage->assertSee('Interview');
+        $printPage->assertSee('Offer: $450/mo');
+
+        // API /api/company/reports matches filtered stats and includes posts list
+        Sanctum::actingAs($this->companyUser);
+        $this->getJson("/api/company/reports?post_id={$secondPost->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.stats.total_applications', 2)
+            ->assertJsonPath('data.stats.total_accepted', 1)
+            ->assertJsonPath('data.stats.hire_rate', 50)
+            ->assertJsonCount(2, 'data.posts');
+
+        // Admin Reports includes Offer Sent / Offer Declined filter options and filters offered cleanly
+        $adminRes = $this->actingAs($admin)
+            ->get(route('admin.reports.index', ['status' => 'offered']));
+        $adminRes->assertOk();
+        $adminRes->assertSee('Offer Sent');
+        $adminRes->assertSee('Offer Declined');
+        $adminRes->assertSee('Dara Offered');
+        $adminRes->assertDontSee('Vanna Hired');
+    }
 }

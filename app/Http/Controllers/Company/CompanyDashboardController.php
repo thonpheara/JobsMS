@@ -38,13 +38,16 @@ class CompanyDashboardController extends Controller
 
         $totalApplicants = $statusCounts->sum();
 
-        // 4 Key KPI Metrics
-        $activePostsQuery       = InternshipPost::where('company_profile_id', $company?->id)->where('status', 'approved');
+        // 4 Key KPI Metrics (only approved & non-expired posts are active)
+        $activePostsQuery       = InternshipPost::where('company_profile_id', $company?->id)->active();
         $activePostsCount       = (clone $activePostsQuery)->count();
         $activeInternshipsCount = (clone $activePostsQuery)->where(function($q) {
             $q->whereNull('opportunity_type')->orWhere('opportunity_type', 'internship');
         })->count();
-        $activeJobsCount        = (clone $activePostsQuery)->where('opportunity_type', 'job')->count();
+        $activeJobsCount        = (clone $activePostsQuery)
+            ->whereNotNull('opportunity_type')
+            ->where('opportunity_type', '!=', 'internship')
+            ->count();
 
         $stats = [
             'active_posts'       => $activePostsCount,
@@ -78,19 +81,20 @@ class CompanyDashboardController extends Controller
             'hasData'          => $topPosts->contains(fn($p) => $p->applications_count > 0),
         ];
 
-        // 2. Feature 2.5: Donut Chart — Applicant Status Breakdown (applied / shortlisted / interviewing / accepted / rejected)
+        // 2. Feature 2.5: Donut Chart — Applicant Status Breakdown (applied / shortlisted / interviewing / accepted / rejected / withdrawn)
         $appliedTotal      = $pendingCount + $underReviewCount;
         $shortlistedTotal  = $shortlistedCount;
         $interviewingTotal = $interviewedCount;
         $acceptedTotal     = $acceptedCount;
-        $rejectedTotal     = $rejectedCount + $withdrawnCount;
-        $totalOutcomes     = $appliedTotal + $shortlistedTotal + $interviewingTotal + $acceptedTotal + $rejectedTotal;
+        $rejectedTotal     = $rejectedCount;
+        $withdrawnTotal    = $withdrawnCount;
+        $totalOutcomes     = $appliedTotal + $shortlistedTotal + $interviewingTotal + $acceptedTotal + $rejectedTotal + $withdrawnTotal;
         $placementRate     = $totalOutcomes > 0 ? round(($acceptedTotal / $totalOutcomes) * 100, 1) : 0;
 
         $donutData = [
-            'labels' => ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected'],
-            'data'   => [$appliedTotal, $shortlistedTotal, $interviewingTotal, $acceptedTotal, $rejectedTotal],
-            'colors' => ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E'],
+            'labels' => ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected', 'Withdrawn'],
+            'data'   => [$appliedTotal, $shortlistedTotal, $interviewingTotal, $acceptedTotal, $rejectedTotal, $withdrawnTotal],
+            'colors' => ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E', '#64748B'],
             'total'  => $totalOutcomes,
             'placementRate' => $placementRate,
             'counts' => [
@@ -99,6 +103,7 @@ class CompanyDashboardController extends Controller
                 'interviewing' => $interviewingTotal,
                 'accepted'     => $acceptedTotal,
                 'rejected'     => $rejectedTotal,
+                'withdrawn'    => $withdrawnTotal,
             ],
             'percentages' => [
                 'applied'      => $totalOutcomes > 0 ? round(($appliedTotal / $totalOutcomes) * 100) : 0,
@@ -106,6 +111,7 @@ class CompanyDashboardController extends Controller
                 'interviewing' => $totalOutcomes > 0 ? round(($interviewingTotal / $totalOutcomes) * 100) : 0,
                 'accepted'     => $totalOutcomes > 0 ? round(($acceptedTotal / $totalOutcomes) * 100) : 0,
                 'rejected'     => $totalOutcomes > 0 ? round(($rejectedTotal / $totalOutcomes) * 100) : 0,
+                'withdrawn'    => $totalOutcomes > 0 ? round(($withdrawnTotal / $totalOutcomes) * 100) : 0,
             ],
         ];
 

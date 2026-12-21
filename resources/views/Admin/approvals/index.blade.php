@@ -100,7 +100,7 @@
                             <tr class="border-b border-gray-100 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-6 whitespace-nowrap">Post Details</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Company</th>
-                                <th class="py-3.5 px-4 whitespace-nowrap">Category &amp; Stipend</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Category &amp; Compensation</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Status</th>
                                 <th class="py-3.5 px-6 text-right whitespace-nowrap">Moderator Decision</th>
                             </tr>
@@ -128,29 +128,41 @@
 
                                     $deadlineCarbon = $post->deadline ? \Carbon\Carbon::parse($post->deadline) : null;
                                     $isExpired = $deadlineCarbon ? $deadlineCarbon->endOfDay()->isPast() : false;
-                                    $stipendLabel = $post->stipend ? '$' . number_format($post->stipend, 0) . '/mo' : 'Standard Stipend';
+                                    $stipendLabel = $post->compensation_display;
+                                    $compensationTitle = $post->isInternship() ? 'Stipend' : 'Compensation';
+                                    $statusLabel = match ($post->status) {
+                                        'approved' => 'Approved',
+                                        'rejected' => 'Rejected',
+                                        'closed'   => 'Closed',
+                                        default    => 'Pending Review',
+                                    };
 
                                     $postData = [
                                         'id' => $post->id,
                                         'title' => $post->title,
                                         'description' => $post->description ?: 'No description provided.',
+                                        'responsibilities' => $post->responsibilities ?: '',
                                         'requirements' => $post->requirements ?: '',
                                         'category' => $post->category ?: 'General',
                                         'opportunity_label' => $oppLabel,
                                         'work_mode_label' => $workModeLabel,
+                                        'experience_level_label' => $post->experience_level_label,
                                         'location' => $post->location ?: 'Not specified',
                                         'duration_weeks' => $post->duration_weeks,
                                         'slots' => $post->slots ?? 1,
+                                        'compensation_title' => $compensationTitle,
                                         'stipend_label' => $stipendLabel,
                                         'deadline_formatted' => $deadlineCarbon ? $deadlineCarbon->format('M d, Y') : 'No deadline',
                                         'is_expired' => $isExpired,
                                         'status' => $post->status,
+                                        'status_label' => $statusLabel,
                                         'rejection_reason' => $post->rejection_reason,
                                         'applications_count' => (int) ($post->applications_count ?? 0),
                                         'created_at_formatted' => $post->created_at ? $post->created_at->format('M d, Y') : 'N/A',
                                         'company_name' => $postComp?->company_name ?: 'Unknown Company',
                                         'company_industry' => $postComp?->industry ?: 'General',
                                         'company_verified' => $companyVerified,
+                                        'company_url' => $postComp ? route('admin.companies.index', ['status' => $companyVerified ? 'all' : 'pending', 'search' => $postComp->company_name]) : null,
                                         'company_logo' => $postHasLogo ? $postLogo : null,
                                         'company_initials' => $postInitials,
                                         'updateUrl' => route('admin.approvals.update', $post),
@@ -354,88 +366,159 @@
             <div class="flex items-center justify-center min-h-screen p-4">
                 <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" @click="detailModalOpen = false"></div>
 
-                <div class="relative bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-gray-100 z-10 space-y-5">
-                    <!-- Modal Header -->
-                    <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
-                        <div class="flex items-start gap-3 min-w-0">
+                <div class="relative bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 z-10 overflow-hidden">
+                    <!-- Modal Header (Sticky Top) -->
+                    <div class="flex items-start justify-between gap-3 px-6 pt-6 pb-4 border-b border-gray-100 shrink-0">
+                        <div class="flex items-start gap-3.5 min-w-0">
                             <template x-if="activePost.company_logo">
-                                <img :src="activePost.company_logo" class="w-11 h-11 rounded-2xl object-cover border border-gray-200 shrink-0">
+                                <img :src="activePost.company_logo" class="w-12 h-12 rounded-2xl object-cover border border-gray-200 shrink-0 shadow-xs">
                             </template>
                             <template x-if="!activePost.company_logo">
-                                <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-sm shrink-0">
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-sm shrink-0">
                                     <span x-text="activePost.company_initials || 'CO'"></span>
                                 </div>
                             </template>
                             <div class="min-w-0">
                                 <h3 class="text-lg font-black text-[#111827] leading-snug" x-text="activePost.title"></h3>
-                                <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                                <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
                                     <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold" x-text="activePost.opportunity_label"></span>
                                     <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-semibold" x-text="activePost.work_mode_label"></span>
+                                    <template x-if="activePost.category">
+                                        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold" x-text="activePost.category"></span>
+                                    </template>
+                                    <template x-if="activePost.experience_level_label">
+                                        <span class="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-200/70 text-[10px] font-semibold" x-text="activePost.experience_level_label"></span>
+                                    </template>
+                                    <template x-if="activePost.duration_weeks">
+                                        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-semibold" x-text="activePost.duration_weeks + ' Weeks'"></span>
+                                    </template>
                                 </div>
-                                <p class="text-xs text-gray-500 mt-1">
-                                    <strong class="text-gray-700" x-text="activePost.company_name"></strong>
-                                    <span class="mx-1 text-gray-300">•</span>
-                                    <span x-text="activePost.location"></span>
-                                </p>
+                                <div class="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 mt-1.5">
+                                    <template x-if="activePost.company_url">
+                                        <a :href="activePost.company_url" class="font-bold text-gray-800 hover:text-[#059669] transition-colors" x-text="activePost.company_name"></a>
+                                    </template>
+                                    <template x-if="!activePost.company_url">
+                                        <strong class="text-gray-800" x-text="activePost.company_name"></strong>
+                                    </template>
+                                    <template x-if="activePost.company_verified === true">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-bold">
+                                            <i class="fa-solid fa-circle-check text-[9px]"></i>
+                                            Verified
+                                        </span>
+                                    </template>
+                                    <template x-if="activePost.company_verified === false">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-bold">
+                                            <i class="fa-solid fa-clock text-[9px]"></i>
+                                            Unverified
+                                        </span>
+                                    </template>
+                                    <span class="text-gray-300">•</span>
+                                    <span x-text="activePost.company_industry"></span>
+                                    <span class="text-gray-300">•</span>
+                                    <span class="inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-location-dot text-[10px] text-gray-400"></i>
+                                        <span x-text="activePost.location"></span>
+                                    </span>
+                                </div>
                             </div>
                         </div>
-                        <button type="button" @click="detailModalOpen = false" class="p-1.5 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 cursor-pointer shrink-0">
-                            <i class="fa-solid fa-xmark w-5 h-5"></i>
-                        </button>
-                    </div>
-
-                    <!-- Unverified Company Warning -->
-                    <template x-if="activePost.company_verified === false">
-                        <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 flex items-center gap-2">
-                            <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
-                            <span>This company is not verified yet. Please verify the company in <strong>Companies</strong> before approving this post.</span>
-                        </div>
-                    </template>
-
-                    <!-- 4-Stat Quick Strip -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                            <span class="text-[10px] font-bold uppercase text-gray-400 block">Stipend</span>
-                            <span class="text-xs font-black text-[#059669]" x-text="activePost.stipend_label"></span>
-                        </div>
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                            <span class="text-[10px] font-bold uppercase text-gray-400 block">Slots</span>
-                            <span class="text-xs font-black text-gray-900" x-text="activePost.slots"></span>
-                        </div>
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                            <span class="text-[10px] font-bold uppercase text-gray-400 block">Deadline</span>
-                            <span class="text-xs font-black" :class="activePost.is_expired ? 'text-rose-600' : 'text-gray-900'" x-text="activePost.deadline_formatted"></span>
-                        </div>
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                            <span class="text-[10px] font-bold uppercase text-gray-400 block">Applicants</span>
-                            <span class="text-xs font-black text-gray-900" x-text="activePost.applications_count ?? 0"></span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap"
+                                  :class="{
+                                      'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0]': activePost.status === 'approved',
+                                      'bg-rose-50 text-rose-700 border-rose-200': activePost.status === 'rejected',
+                                      'bg-slate-100 text-slate-700 border-slate-200': activePost.status === 'closed',
+                                      'bg-amber-50 text-amber-800 border-amber-200': !['approved', 'rejected', 'closed'].includes(activePost.status)
+                                  }">
+                                <span class="w-1.5 h-1.5 rounded-full"
+                                      :class="{
+                                          'bg-[#059669]': activePost.status === 'approved',
+                                          'bg-rose-600': activePost.status === 'rejected',
+                                          'bg-slate-500': activePost.status === 'closed',
+                                          'bg-amber-500': !['approved', 'rejected', 'closed'].includes(activePost.status)
+                                      }"></span>
+                                <span x-text="activePost.status_label || 'Pending Review'"></span>
+                            </span>
+                            <button type="button" @click="detailModalOpen = false" class="p-1.5 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 cursor-pointer">
+                                <i class="fa-solid fa-xmark w-5 h-5"></i>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Description & Requirements -->
-                    <div class="space-y-3 text-xs max-h-72 overflow-y-auto pr-1">
-                        <div class="p-3.5 bg-gray-50 rounded-2xl space-y-1">
-                            <span class="text-gray-400 uppercase font-bold text-[10px]">Job Description</span>
-                            <p class="text-gray-700 leading-relaxed whitespace-pre-line" x-text="activePost.description"></p>
-                        </div>
-
-                        <template x-if="activePost.requirements">
-                            <div class="p-3.5 bg-gray-50 rounded-2xl space-y-1">
-                                <span class="text-gray-400 uppercase font-bold text-[10px]">Requirements &amp; Qualifications</span>
-                                <p class="text-gray-700 leading-relaxed whitespace-pre-line" x-text="activePost.requirements"></p>
+                    <!-- Scrollable Modal Body -->
+                    <div class="px-6 py-4 space-y-4 overflow-y-auto flex-1">
+                        <!-- Unverified Company Warning -->
+                        <template x-if="activePost.company_verified === false">
+                            <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-800 flex items-center justify-between gap-2 flex-wrap">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
+                                    <span>This company is not verified yet. Please verify the company in <strong>Companies</strong> before approving this post.</span>
+                                </div>
+                                <template x-if="activePost.company_url">
+                                    <a :href="activePost.company_url" class="font-bold text-amber-900 underline hover:text-amber-700 whitespace-nowrap">
+                                        Verify Company &rarr;
+                                    </a>
+                                </template>
                             </div>
                         </template>
 
-                        <template x-if="activePost.rejection_reason">
-                            <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl space-y-1">
-                                <span class="text-rose-700 uppercase font-bold text-[10px]">Rejection Reason</span>
-                                <p class="text-rose-900 font-medium" x-text="activePost.rejection_reason"></p>
+                        <!-- 4-Stat Quick Strip -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block" x-text="activePost.compensation_title || 'Compensation'"></span>
+                                <span class="text-xs font-black text-[#059669]" x-text="activePost.stipend_label"></span>
                             </div>
-                        </template>
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block">Slots</span>
+                                <span class="text-xs font-black text-gray-900" x-text="activePost.slots"></span>
+                            </div>
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block">Deadline</span>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-xs font-black" :class="activePost.is_expired ? 'text-rose-600' : 'text-gray-900'" x-text="activePost.deadline_formatted"></span>
+                                    <template x-if="activePost.is_expired">
+                                        <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase">Expired</span>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                                <span class="text-[10px] font-bold uppercase text-gray-400 block">Applicants</span>
+                                <span class="text-xs font-black text-gray-900" x-text="activePost.applications_count ?? 0"></span>
+                            </div>
+                        </div>
+
+                        <!-- Description, Responsibilities & Requirements -->
+                        <div class="space-y-3 text-xs">
+                            <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-1.5">
+                                <span class="text-gray-400 uppercase font-bold text-[10px] tracking-wider block">Job Description</span>
+                                <p class="text-gray-700 leading-relaxed whitespace-pre-line" x-text="activePost.description"></p>
+                            </div>
+
+                            <template x-if="activePost.responsibilities">
+                                <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-1.5">
+                                    <span class="text-gray-400 uppercase font-bold text-[10px] tracking-wider block">Key Responsibilities</span>
+                                    <p class="text-gray-700 leading-relaxed whitespace-pre-line" x-text="activePost.responsibilities"></p>
+                                </div>
+                            </template>
+
+                            <template x-if="activePost.requirements">
+                                <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-1.5">
+                                    <span class="text-gray-400 uppercase font-bold text-[10px] tracking-wider block">Requirements &amp; Qualifications</span>
+                                    <p class="text-gray-700 leading-relaxed whitespace-pre-line" x-text="activePost.requirements"></p>
+                                </div>
+                            </template>
+
+                            <template x-if="activePost.rejection_reason">
+                                <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-1.5">
+                                    <span class="text-rose-700 uppercase font-bold text-[10px] tracking-wider block">Rejection Reason</span>
+                                    <p class="text-rose-900 font-medium leading-relaxed" x-text="activePost.rejection_reason"></p>
+                                </div>
+                            </template>
+                        </div>
                     </div>
 
-                    <!-- Modal Footer -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-100">
+                    <!-- Modal Footer (Sticky Bottom) -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-t border-gray-100 bg-slate-50/50 shrink-0">
                         <span class="text-[11px] text-gray-400">
                             Posted: <strong class="text-gray-600" x-text="activePost.created_at_formatted"></strong>
                         </span>

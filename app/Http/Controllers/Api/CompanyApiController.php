@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CompanyApiController extends BaseApiController
 {
@@ -32,7 +33,7 @@ class CompanyApiController extends BaseApiController
         $postIds = $company->internshipPosts()->pluck('id');
 
         $totalPosts = $company->internshipPosts()->count();
-        $activePosts = $company->internshipPosts()->where('status', 'approved')->whereDate('deadline', '>=', now())->count();
+        $activePosts = $company->internshipPosts()->active()->count();
         $totalApplicants = Application::whereIn('internship_post_id', $postIds)->count();
         $pendingReview = Application::whereIn('internship_post_id', $postIds)->where('status', 'pending')->count();
         $acceptedCount = Application::whereIn('internship_post_id', $postIds)->where('status', 'accepted')->count();
@@ -72,14 +73,15 @@ class CompanyApiController extends BaseApiController
         $shortlistedTotal  = (int)($statusCounts['shortlisted'] ?? 0);
         $interviewingTotal = (int)($statusCounts['interviewed'] ?? 0);
         $acceptedTotal     = (int)($statusCounts['accepted'] ?? 0);
-        $rejectedTotal     = (int)(($statusCounts['rejected'] ?? 0) + ($statusCounts['withdrawn'] ?? 0));
-        $totalOutcomes     = $appliedTotal + $shortlistedTotal + $interviewingTotal + $acceptedTotal + $rejectedTotal;
+        $rejectedTotal     = (int)($statusCounts['rejected'] ?? 0);
+        $withdrawnTotal    = (int)($statusCounts['withdrawn'] ?? 0);
+        $totalOutcomes     = $appliedTotal + $shortlistedTotal + $interviewingTotal + $acceptedTotal + $rejectedTotal + $withdrawnTotal;
         $placementRate     = $totalOutcomes > 0 ? round(($acceptedTotal / $totalOutcomes) * 100, 1) : 0;
 
         $donutData = [
-            'labels' => ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected'],
-            'data'   => [$appliedTotal, $shortlistedTotal, $interviewingTotal, $acceptedTotal, $rejectedTotal],
-            'colors' => ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E'],
+            'labels' => ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected', 'Withdrawn'],
+            'data'   => [$appliedTotal, $shortlistedTotal, $interviewingTotal, $acceptedTotal, $rejectedTotal, $withdrawnTotal],
+            'colors' => ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E', '#64748B'],
             'total'  => $totalOutcomes,
             'placement_rate' => $placementRate,
             'counts' => [
@@ -88,6 +90,7 @@ class CompanyApiController extends BaseApiController
                 'interviewing' => $interviewingTotal,
                 'accepted'     => $acceptedTotal,
                 'rejected'     => $rejectedTotal,
+                'withdrawn'    => $withdrawnTotal,
             ],
             'percentages' => [
                 'applied'      => $totalOutcomes > 0 ? round(($appliedTotal / $totalOutcomes) * 100) : 0,
@@ -95,6 +98,7 @@ class CompanyApiController extends BaseApiController
                 'interviewing' => $totalOutcomes > 0 ? round(($interviewingTotal / $totalOutcomes) * 100) : 0,
                 'accepted'     => $totalOutcomes > 0 ? round(($acceptedTotal / $totalOutcomes) * 100) : 0,
                 'rejected'     => $totalOutcomes > 0 ? round(($rejectedTotal / $totalOutcomes) * 100) : 0,
+                'withdrawn'    => $totalOutcomes > 0 ? round(($withdrawnTotal / $totalOutcomes) * 100) : 0,
             ],
         ];
 
@@ -136,7 +140,7 @@ class CompanyApiController extends BaseApiController
             return $this->sendError('Company profile not found.', [], 404);
         }
 
-        $activePostsCount = $company->internshipPosts()->where('status', 'approved')->count();
+        $activePostsCount = $company->internshipPosts()->active()->count();
         $fields = [
             $company->logo_path,
             $company->cover_path,
@@ -171,6 +175,7 @@ class CompanyApiController extends BaseApiController
 
         $validator = Validator::make($request->all(), [
             'company_name'   => ['required', 'string', 'max:255'],
+            'email'          => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($request->user()->id)],
             'industry'       => ['nullable', 'string', 'max:255'],
             'location'       => ['nullable', 'string', 'max:255'],
             'address'        => ['nullable', 'string', 'max:500'],
@@ -231,12 +236,19 @@ class CompanyApiController extends BaseApiController
 
         $company->update($data);
 
-        // Keep User account name in sync with company name (matching Web CompanyProfileController)
+        // Keep User account name & email in sync (matching Web CompanyProfileController)
+        $userUpdates = [];
         if (!empty($data['company_name'])) {
-            $request->user()->update(['name' => $data['company_name']]);
+            $userUpdates['name'] = $data['company_name'];
+        }
+        if ($request->filled('email')) {
+            $userUpdates['email'] = strtolower(trim((string) $request->input('email')));
+        }
+        if (!empty($userUpdates)) {
+            $request->user()->update($userUpdates);
         }
 
-        return $this->sendResponse($company->fresh(), 'Company profile updated successfully.');
+        return $this->sendResponse($company->fresh(['user']), 'Company profile updated successfully.');
     }
 
     /**
@@ -628,55 +640,87 @@ class CompanyApiController extends BaseApiController
         }
 
         $validator = Validator::make($request->all(), [
-            'status'        => ['required', 'in:pending,under_review,shortlisted,interviewed,accepted,rejected'],
-            'company_notes' => ['nullable', 'string', 'max:2000'],
+            'status'           => ['required', 'in:pending,under_review,shortlisted,interviewed,offered,accepted,rejected'],
+            'company_notes'    => ['nullable', 'string', 'max:2000'],
+            'offer_salary'     => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'offer_start_date' => ['nullable', 'date'],
+            'offer_expires_at' => ['nullable', 'date'],
+            'offer_notes'      => ['nullable', 'string', 'max:2000'],
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Validation failed', $validator->errors(), 422);
         }
 
-        // Strict Slot Cap: prevent accepting more candidates than the posting's available slots
-        if ($request->status === 'accepted' && $application->status !== 'accepted') {
+        // Strict Slot Cap: prevent extending offers or accepting more candidates than available slots
+        if (in_array($request->status, ['offered', 'accepted'], true) && !in_array($application->status, ['offered', 'accepted'], true)) {
             $post = $application->internshipPost;
             $maxSlots = max(1, (int) ($post?->slots ?? 1));
-            $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
-                ->where('status', 'accepted')
+            $reservedCount = Application::where('internship_post_id', $application->internship_post_id)
+                ->whereIn('status', ['offered', 'accepted'])
                 ->count();
 
-            if ($acceptedCount >= $maxSlots) {
+            if ($reservedCount >= $maxSlots) {
                 $postTitle = $post?->title ?? 'this posting';
                 return $this->sendError(
-                    "All slots for '{$postTitle}' are already filled ({$acceptedCount}/{$maxSlots}). Increase slots in Edit Posting to accept more candidates.",
+                    "All slots for '{$postTitle}' are already filled or have active offers ({$reservedCount}/{$maxSlots}). Increase slots in Edit Posting to extend more offers.",
                     ['slots' => ['All slots for this posting are already filled.']],
                     422
                 );
             }
         }
 
-        $application->update([
+        $updateData = [
             'status'        => $request->status,
             'company_notes' => $request->has('company_notes') ? $request->company_notes : $application->company_notes,
             'reviewed_at'   => now(),
-        ]);
+        ];
+
+        if ($request->status === 'offered') {
+            $post = $application->internshipPost;
+            $updateData['offer_salary'] = $request->filled('offer_salary')
+                ? $request->input('offer_salary')
+                : ($application->offer_salary ?? $post?->stipend);
+            $updateData['offer_start_date'] = $request->filled('offer_start_date')
+                ? $request->input('offer_start_date')
+                : ($application->offer_start_date ?? now()->addDays(14)->toDateString());
+            $updateData['offer_expires_at'] = $request->has('offer_expires_at')
+                ? ($request->input('offer_expires_at') ?: null)
+                : $application->offer_expires_at;
+            $updateData['offer_notes'] = $request->has('offer_notes')
+                ? $request->input('offer_notes')
+                : $application->offer_notes;
+            $updateData['offer_sent_at'] = now();
+            $updateData['offer_responded_at'] = null;
+            $updateData['offer_decline_reason'] = null;
+        }
+
+        $application->update($updateData);
 
         // Notify student about application status change
-        $statusLabel = ucfirst(str_replace('_', ' ', $request->status));
+        $isOffer = $request->status === 'offered';
+        $statusLabel = $isOffer ? 'Job Offer Sent' : ucfirst(str_replace('_', ' ', $request->status));
         $studentUser = $application->studentProfile?->user;
 
         if ($studentUser) {
             $color = match ($request->status) {
+                'offered'     => 'indigo',
                 'accepted'    => 'emerald',
                 'shortlisted' => 'blue',
                 'rejected'    => 'rose',
                 default       => 'gray',
             };
+            $salaryText = $application->offer_salary !== null ? ' ($' . number_format((float) $application->offer_salary, 0) . '/mo)' : '';
 
             $studentUser->notify(new AppNotification(
-                title: "Application Status Update: {$statusLabel}",
-                message: "{$company->company_name} updated your application status for '{$application->internshipPost->title}' to {$statusLabel}.",
-                actionUrl: route('student.applications.index'),
-                icon: 'fa-solid fa-file-circle-check',
+                title: $isOffer
+                    ? "Job Offer Received: {$application->internshipPost->title}"
+                    : "Application Status Update: {$statusLabel}",
+                message: $isOffer
+                    ? "{$company->company_name} extended a job offer{$salaryText} for '{$application->internshipPost->title}'. Review and respond now."
+                    : "{$company->company_name} updated your application status for '{$application->internshipPost->title}' to {$statusLabel}.",
+                actionUrl: route('student.applications.index', $isOffer ? ['tab' => 'action_needed'] : []),
+                icon: $isOffer ? 'fa-solid fa-envelope-open-text' : 'fa-solid fa-file-circle-check',
                 color: $color
             ));
         }
@@ -724,7 +768,7 @@ class CompanyApiController extends BaseApiController
             'confirmed_by_student' => false,
         ]);
 
-        if (in_array($application->status, ['pending', 'under_review', 'shortlisted'], true)) {
+        if (in_array(strtolower((string) $application->status), ['pending', 'applied', 'under_review', 'reviewed', 'shortlisted'], true)) {
             $application->update([
                 'status'      => 'interviewed',
                 'reviewed_at' => now(),
@@ -777,7 +821,7 @@ class CompanyApiController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'application_ids'   => ['required', 'array', 'min:1'],
             'application_ids.*' => ['integer'],
-            'status'            => ['required', 'in:pending,under_review,shortlisted,interviewed,accepted,rejected'],
+            'status'            => ['required', 'in:pending,under_review,shortlisted,interviewed,offered,accepted,rejected'],
         ]);
 
         if ($validator->fails()) {
@@ -797,11 +841,11 @@ class CompanyApiController extends BaseApiController
         $acceptedCountByPost = [];
 
         foreach ($applications as $application) {
-            if ($newStatus === 'accepted' && $application->status !== 'accepted') {
+            if (in_array($newStatus, ['offered', 'accepted'], true) && !in_array($application->status, ['offered', 'accepted'], true)) {
                 $pid = $application->internship_post_id;
                 if (!isset($acceptedCountByPost[$pid])) {
                     $acceptedCountByPost[$pid] = Application::where('internship_post_id', $pid)
-                        ->where('status', 'accepted')
+                        ->whereIn('status', ['offered', 'accepted'])
                         ->count();
                 }
                 $maxSlots = max(1, (int) ($application->internshipPost?->slots ?? 1));
@@ -812,10 +856,19 @@ class CompanyApiController extends BaseApiController
                 $acceptedCountByPost[$pid]++;
             }
 
-            $application->update([
+            $bulkUpdate = [
                 'status'      => $newStatus,
                 'reviewed_at' => now(),
-            ]);
+            ];
+            if ($newStatus === 'offered') {
+                $bulkUpdate['offer_salary'] = $application->offer_salary ?? $application->internshipPost?->stipend;
+                $bulkUpdate['offer_start_date'] = $application->offer_start_date ?? now()->addDays(14)->toDateString();
+                $bulkUpdate['offer_sent_at'] = now();
+                $bulkUpdate['offer_responded_at'] = null;
+                $bulkUpdate['offer_decline_reason'] = null;
+            }
+
+            $application->update($bulkUpdate);
             $updatedCount++;
 
             if ($studentUser = $application->studentProfile?->user) {
@@ -1076,12 +1129,6 @@ class CompanyApiController extends BaseApiController
         }
 
         $postIds = $company->internshipPosts()->pluck('id');
-        $baseQuery = Application::whereIn('internship_post_id', $postIds);
-
-        $totalApplications = (clone $baseQuery)->count();
-        $totalShortlisted  = (clone $baseQuery)->whereIn('status', ['shortlisted', 'interviewed'])->count();
-        $totalAccepted     = (clone $baseQuery)->where('status', 'accepted')->count();
-        $hireRate          = $totalApplications > 0 ? round(($totalAccepted / $totalApplications) * 100, 1) : 0;
 
         $query = Application::with(['studentProfile.user', 'internshipPost', 'interview'])
             ->whereIn('internship_post_id', $postIds);
@@ -1117,8 +1164,15 @@ class CompanyApiController extends BaseApiController
             });
         }
 
+        // Live filtered KPI stats matching active filters
+        $totalApplications = (clone $query)->count();
+        $totalShortlisted  = (clone $query)->whereIn('status', ['shortlisted', 'interviewed'])->count();
+        $totalAccepted     = (clone $query)->where('status', 'accepted')->count();
+        $hireRate          = $totalApplications > 0 ? round(($totalAccepted / $totalApplications) * 100, 1) : 0;
+
         $perPage = min((int) ($request->input('per_page') ?: 20), 100);
-        $applications = $query->latest('applied_at')->paginate($perPage);
+        $applications = (clone $query)->latest('applied_at')->paginate($perPage);
+        $companyPosts = $company->internshipPosts()->orderByDesc('created_at')->get(['id', 'title']);
 
         return $this->sendResponse([
             'stats' => [
@@ -1128,6 +1182,7 @@ class CompanyApiController extends BaseApiController
                 'hire_rate'          => $hireRate,
                 'filtered_count'     => $applications->total(),
             ],
+            'posts'        => $companyPosts,
             'applications' => $applications,
         ], 'Company hiring report retrieved.');
     }

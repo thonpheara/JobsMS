@@ -120,6 +120,14 @@ class ApplicantReviewController extends Controller
                 'applied_human' => $app->applied_at ? \Carbon\Carbon::parse($app->applied_at)->diffForHumans() : '',
                 'cover_letter' => $app->cover_letter ?? '',
                 'company_notes' => $app->company_notes ?? '',
+                'offer_salary' => $app->offer_salary !== null ? (float) $app->offer_salary : ($app->internshipPost?->stipend !== null ? (float) $app->internshipPost->stipend : ''),
+                'offer_salary_formatted' => $app->offer_salary !== null ? '$' . number_format((float) $app->offer_salary, 0) . '/mo' : null,
+                'offer_start_date' => $app->offer_start_date ? $app->offer_start_date->format('Y-m-d') : now()->addDays(14)->format('Y-m-d'),
+                'offer_start_date_formatted' => $app->offer_start_date ? $app->offer_start_date->format('M d, Y') : null,
+                'offer_expires_at' => $app->offer_expires_at ? $app->offer_expires_at->format('Y-m-d') : '',
+                'offer_expires_at_formatted' => $app->offer_expires_at ? $app->offer_expires_at->format('M d, Y') : null,
+                'offer_notes' => $app->offer_notes ?? '',
+                'offer_decline_reason' => $app->offer_decline_reason ?? '',
                 'has_resume' => (bool)$resumeExists,
                 'resume_name' => $resumeFileName,
                 'resume_preview_url' => $canPreview ? route('company.applicants.resume', $app) : null,
@@ -173,21 +181,25 @@ class ApplicantReviewController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => ['required', 'in:pending,under_review,shortlisted,interviewed,accepted,rejected'],
+            'status' => ['required', 'in:pending,under_review,shortlisted,interviewed,offered,accepted,rejected'],
             'company_notes' => ['nullable', 'string', 'max:2000'],
+            'offer_salary' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'offer_start_date' => ['nullable', 'date'],
+            'offer_expires_at' => ['nullable', 'date'],
+            'offer_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        // Strict Slot Cap: prevent accepting more candidates than the posting's available slots
-        if ($validated['status'] === 'accepted' && $application->status !== 'accepted') {
+        // Strict Slot Cap: prevent extending offers or accepting more candidates than available slots
+        if (in_array($validated['status'], ['offered', 'accepted'], true) && !in_array($application->status, ['offered', 'accepted'], true)) {
             $post = $application->internshipPost;
             $maxSlots = max(1, (int) ($post?->slots ?? 1));
-            $acceptedCount = Application::where('internship_post_id', $application->internship_post_id)
-                ->where('status', 'accepted')
+            $reservedCount = Application::where('internship_post_id', $application->internship_post_id)
+                ->whereIn('status', ['offered', 'accepted'])
                 ->count();
 
-            if ($acceptedCount >= $maxSlots) {
+            if ($reservedCount >= $maxSlots) {
                 $postTitle = $post?->title ?? 'this posting';
-                $msg = "All slots for '{$postTitle}' are already filled ({$acceptedCount}/{$maxSlots}). Increase slots in Edit Posting to accept more candidates.";
+                $msg = "All slots for '{$postTitle}' are already filled or have active offers ({$reservedCount}/{$maxSlots}). Increase slots in Edit Posting to extend more offers.";
                 if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
                     return response()->json(['success' => false, 'message' => $msg], 422);
                 }
@@ -195,24 +207,51 @@ class ApplicantReviewController extends Controller
             }
         }
 
-        $application->update([
+        $updateData = [
             'status' => $validated['status'],
             'company_notes' => array_key_exists('company_notes', $validated) ? $validated['company_notes'] : $application->company_notes,
             'reviewed_at' => now(),
-        ]);
+        ];
+
+        if ($validated['status'] === 'offered') {
+            $post = $application->internshipPost;
+            $updateData['offer_salary'] = array_key_exists('offer_salary', $validated) && $validated['offer_salary'] !== null && $validated['offer_salary'] !== ''
+                ? $validated['offer_salary']
+                : ($application->offer_salary ?? $post?->stipend);
+            $updateData['offer_start_date'] = !empty($validated['offer_start_date'])
+                ? $validated['offer_start_date']
+                : ($application->offer_start_date ?? now()->addDays(14)->toDateString());
+            $updateData['offer_expires_at'] = array_key_exists('offer_expires_at', $validated)
+                ? ($validated['offer_expires_at'] ?: null)
+                : $application->offer_expires_at;
+            $updateData['offer_notes'] = array_key_exists('offer_notes', $validated)
+                ? $validated['offer_notes']
+                : $application->offer_notes;
+            $updateData['offer_sent_at'] = now();
+            $updateData['offer_responded_at'] = null;
+            $updateData['offer_decline_reason'] = null;
+        }
+
+        $application->update($updateData);
 
         // Notify candidate of status update
-        $statusLabel = ucfirst(str_replace('_', ' ', $validated['status']));
+        $statusLabel = $validated['status'] === 'offered' ? 'Job Offer Sent' : ucfirst(str_replace('_', ' ', $validated['status']));
         $this->notifyStatusUpdate($application, $company, $validated['status'], $statusLabel);
 
         if ($request->wantsJson() || $request->ajax() || $request->isJson()) {
             return response()->json([
                 'success' => true,
-                'message' => "Candidate status updated to {$statusLabel}.",
+                'message' => $validated['status'] === 'offered'
+                    ? 'Job offer sent to candidate.'
+                    : "Candidate status updated to {$statusLabel}.",
                 'status' => $validated['status'],
                 'status_label' => $statusLabel,
                 'application_id' => $application->id,
                 'company_notes' => $application->company_notes,
+                'offer_salary' => $application->offer_salary,
+                'offer_start_date' => $application->offer_start_date?->format('Y-m-d'),
+                'offer_expires_at' => $application->offer_expires_at?->format('Y-m-d'),
+                'offer_notes' => $application->offer_notes,
             ]);
         }
 
@@ -229,7 +268,7 @@ class ApplicantReviewController extends Controller
         $validated = $request->validate([
             'application_ids' => ['required', 'array', 'min:1'],
             'application_ids.*' => ['integer'],
-            'status' => ['required', 'in:pending,under_review,shortlisted,interviewed,accepted,rejected'],
+            'status' => ['required', 'in:pending,under_review,shortlisted,interviewed,offered,accepted,rejected'],
         ]);
 
         $applications = Application::with(['studentProfile.user', 'internshipPost'])
@@ -237,7 +276,7 @@ class ApplicantReviewController extends Controller
             ->whereHas('internshipPost', fn ($q) => $q->where('company_profile_id', $company?->id))
             ->get();
 
-        $statusLabel = ucfirst(str_replace('_', ' ', $validated['status']));
+        $statusLabel = $validated['status'] === 'offered' ? 'Job Offer Sent' : ucfirst(str_replace('_', ' ', $validated['status']));
         $updatedCount = 0;
         $skippedFullCount = 0;
         $acceptedCountByPost = [];
@@ -247,11 +286,11 @@ class ApplicantReviewController extends Controller
                 continue;
             }
 
-            if ($validated['status'] === 'accepted' && $application->status !== 'accepted') {
+            if (in_array($validated['status'], ['offered', 'accepted'], true) && !in_array($application->status, ['offered', 'accepted'], true)) {
                 $pid = $application->internship_post_id;
                 if (!isset($acceptedCountByPost[$pid])) {
                     $acceptedCountByPost[$pid] = Application::where('internship_post_id', $pid)
-                        ->where('status', 'accepted')
+                        ->whereIn('status', ['offered', 'accepted'])
                         ->count();
                 }
                 $maxSlots = max(1, (int) ($application->internshipPost?->slots ?? 1));
@@ -262,10 +301,19 @@ class ApplicantReviewController extends Controller
                 $acceptedCountByPost[$pid]++;
             }
 
-            $application->update([
+            $bulkUpdate = [
                 'status' => $validated['status'],
                 'reviewed_at' => now(),
-            ]);
+            ];
+            if ($validated['status'] === 'offered') {
+                $bulkUpdate['offer_salary'] = $application->offer_salary ?? $application->internshipPost?->stipend;
+                $bulkUpdate['offer_start_date'] = $application->offer_start_date ?? now()->addDays(14)->toDateString();
+                $bulkUpdate['offer_sent_at'] = now();
+                $bulkUpdate['offer_responded_at'] = null;
+                $bulkUpdate['offer_decline_reason'] = null;
+            }
+
+            $application->update($bulkUpdate);
 
             $this->notifyStatusUpdate($application, $company, $validated['status'], $statusLabel);
             $updatedCount++;
@@ -303,17 +351,26 @@ class ApplicantReviewController extends Controller
      */
     private function notifyStatusUpdate(Application $application, mixed $company, string $status, string $statusLabel): void
     {
+        $isOffer = $status === 'offered';
+        $salaryText = $application->offer_salary !== null ? ' ($' . number_format((float) $application->offer_salary, 0) . '/mo)' : '';
+
         $application->studentProfile?->user?->notify(new \App\Notifications\AppNotification(
-            title: "Application Status: {$statusLabel}",
-            message: "{$company?->company_name} updated your application for '{$application->internshipPost->title}' to {$statusLabel}.",
-            actionUrl: route('student.applications.index'),
+            title: $isOffer
+                ? "Job Offer Received: {$application->internshipPost->title}"
+                : "Application Status: {$statusLabel}",
+            message: $isOffer
+                ? "{$company?->company_name} extended a job offer{$salaryText} for '{$application->internshipPost->title}'. Review and respond now."
+                : "{$company?->company_name} updated your application for '{$application->internshipPost->title}' to {$statusLabel}.",
+            actionUrl: route('student.applications.index', $isOffer ? ['tab' => 'action_needed'] : []),
             icon: match ($status) {
+                'offered' => 'fa-solid fa-envelope-open-text',
                 'accepted' => 'fa-solid fa-award',
                 'shortlisted' => 'fa-solid fa-star',
                 'rejected' => 'fa-solid fa-circle-xmark',
                 default => 'fa-solid fa-file-circle-check',
             },
             color: match ($status) {
+                'offered' => 'indigo',
                 'accepted' => 'emerald',
                 'shortlisted' => 'teal',
                 'rejected' => 'rose',
@@ -395,7 +452,7 @@ class ApplicantReviewController extends Controller
         ]);
 
         // Advance application status to 'interviewed' if in earlier review stages
-        if (in_array($application->status, ['pending', 'under_review', 'shortlisted'], true)) {
+        if (in_array(strtolower((string) $application->status), ['pending', 'applied', 'under_review', 'reviewed', 'shortlisted'], true)) {
             $application->update([
                 'status'      => 'interviewed',
                 'reviewed_at' => now(),

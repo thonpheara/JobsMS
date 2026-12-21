@@ -136,6 +136,7 @@ class CompanyDashboardAnalyticsTest extends TestCase
         $this->assertEquals(1, $donut['counts']['interviewing']); // 1 interviewed
         $this->assertEquals(1, $donut['counts']['accepted']);     // 1 accepted
         $this->assertEquals(0, $donut['counts']['rejected']);
+        $this->assertEquals(0, $donut['counts']['withdrawn']);
 
         $response->assertSee('topPostsBarCanvas');
         $response->assertSee('companyStatusDonutCanvas');
@@ -319,6 +320,59 @@ class CompanyDashboardAnalyticsTest extends TestCase
         $this->app['auth']->forgetGuards();
         $guestResponse = $this->get(route('company.dashboard'));
         $guestResponse->assertRedirect(route('login'));
+    }
+
+    /**
+     * Test rejected and withdrawn applications are separated in Web and API analytics.
+     */
+    public function test_company_analytics_separate_rejected_and_withdrawn_counts(): void
+    {
+        $post = InternshipPost::create([
+            'company_profile_id' => $this->company->id,
+            'title'              => 'QA Automation Intern',
+            'slug'               => 'qa-automation-intern-' . uniqid(),
+            'category'           => 'QA',
+            'type'               => 'on_site',
+            'location'           => 'Phnom Penh',
+            'duration_weeks'     => 12,
+            'slots'              => 2,
+            'deadline'           => now()->addDays(15),
+            'description'        => 'Automated testing.',
+            'requirements'       => 'Selenium.',
+            'status'             => 'approved',
+        ]);
+
+        Application::create([
+            'student_profile_id' => $this->student->id,
+            'internship_post_id' => $post->id,
+            'status'             => 'rejected',
+            'cover_letter'       => 'Rejected candidate.',
+            'applied_at'         => now(),
+        ]);
+
+        $student2User = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $student2 = StudentProfile::create(['user_id' => $student2User->id, 'major' => 'CS']);
+        Application::create([
+            'student_profile_id' => $student2->id,
+            'internship_post_id' => $post->id,
+            'status'             => 'withdrawn',
+            'cover_letter'       => 'Withdrawn candidate.',
+            'applied_at'         => now(),
+        ]);
+
+        $webRes = $this->actingAs($this->companyUser)->get(route('company.dashboard'));
+        $webRes->assertStatus(200);
+        $donut = $webRes->viewData('donutData');
+        $this->assertEquals(2, $donut['total']);
+        $this->assertEquals(1, $donut['counts']['rejected']);
+        $this->assertEquals(1, $donut['counts']['withdrawn']);
+
+        Sanctum::actingAs($this->companyUser);
+        $this->getJson('/api/company/dashboard')
+            ->assertStatus(200)
+            ->assertJsonPath('data.analytics.status_distribution.total', 2)
+            ->assertJsonPath('data.analytics.status_distribution.counts.rejected', 1)
+            ->assertJsonPath('data.analytics.status_distribution.counts.withdrawn', 1);
     }
 }
 

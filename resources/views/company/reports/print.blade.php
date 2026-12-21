@@ -78,11 +78,15 @@
                     <th class="py-2.5 pr-3">Major / GPA</th>
                     <th class="py-2.5 pr-3">Position</th>
                     <th class="py-2.5 pr-3">Status</th>
+                    <th class="py-2.5 pr-3">Interview</th>
                     <th class="py-2.5">Applied Date</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($applications as $idx => $app)
+                    @php
+                        $interview = $app->interview;
+                    @endphp
                     <tr>
                         <td class="py-2.5 pr-3 text-slate-400">{{ $idx + 1 }}</td>
                         <td class="py-2.5 pr-3">
@@ -93,13 +97,26 @@
                             {{ $app->studentProfile?->major ?: 'N/A' }}
                             ({{ $app->studentProfile?->gpa !== null ? number_format((float) $app->studentProfile->gpa, 2) : 'N/A' }})
                         </td>
-                        <td class="py-2.5 pr-3 font-medium">{{ $app->internshipPost?->title ?? 'N/A' }}</td>
+                        <td class="py-2.5 pr-3 font-medium">
+                            <span class="block">{{ $app->internshipPost?->title ?? 'N/A' }}</span>
+                            @if ($app->offer_salary !== null)
+                                <span class="text-[10px] text-[#059669] font-semibold">Offer: ${{ number_format((float) $app->offer_salary, 0) }}/mo</span>
+                            @endif
+                        </td>
                         <td class="py-2.5 pr-3 font-semibold">{{ ucfirst(str_replace('_', ' ', $app->status)) }}</td>
+                        <td class="py-2.5 pr-3">
+                            @if ($interview)
+                                <span class="block font-medium text-slate-800">{{ \Carbon\Carbon::parse($interview->scheduled_at)->format('M d, h:i A') }}</span>
+                                <span class="text-[10px] text-slate-500">{{ ucfirst(str_replace('_', ' ', $interview->status)) }}</span>
+                            @else
+                                <span class="text-slate-400">—</span>
+                            @endif
+                        </td>
                         <td class="py-2.5">{{ $app->applied_at ? \Carbon\Carbon::parse($app->applied_at)->format('M d, Y') : 'N/A' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="py-8 text-center text-slate-400">No records found for this filter.</td>
+                        <td colspan="7" class="py-8 text-center text-slate-400">No records found for this filter.</td>
                     </tr>
                 @endforelse
             </tbody>

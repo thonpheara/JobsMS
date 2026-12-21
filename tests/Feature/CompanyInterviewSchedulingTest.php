@@ -363,5 +363,46 @@ class CompanyInterviewSchedulingTest extends TestCase
             ->assertJsonPath('data.recent_applications.0.interview.id', $interviewId)
             ->assertJsonPath('data.recent_applications.0.internship_post.company_profile.user.id', $this->companyUser->id);
     }
+
+    /**
+     * Test scheduling an interview auto-advances early stages (under_review, shortlisted) to interviewed on Web and API.
+     */
+    public function test_scheduling_interview_auto_advances_early_stages_to_interviewed(): void
+    {
+        Notification::fake();
+
+        // Web: shortlisted -> interviewed
+        $this->application->update(['status' => 'shortlisted']);
+        $this->actingAs($this->companyUser)
+            ->post(route('company.applicants.interview.store', $this->application), [
+                'scheduled_at'     => now()->addDays(2)->format('Y-m-d\TH:i'),
+                'meeting_type'     => 'online',
+                'location_or_link' => 'https://meet.google.com/shortlist-advance',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('interviewed', $this->application->fresh()->status);
+
+        // API: under_review -> interviewed
+        $student2User = User::factory()->create(['role' => 'student', 'status' => 'active']);
+        $student2 = StudentProfile::create(['user_id' => $student2User->id, 'major' => 'IT']);
+        $app2 = Application::create([
+            'student_profile_id' => $student2->id,
+            'internship_post_id' => $this->post->id,
+            'status'             => 'under_review',
+            'applied_at'         => now(),
+        ]);
+
+        Sanctum::actingAs($this->companyUser);
+        $this->postJson("/api/company/applicants/{$app2->id}/interview", [
+            'scheduled_at'     => now()->addDays(3)->format('Y-m-d H:i:s'),
+            'meeting_type'     => 'in_person',
+            'location_or_link' => 'Siem Reap HQ',
+        ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.application_status', 'interviewed');
+
+        $this->assertSame('interviewed', $app2->fresh()->status);
+    }
 }
 

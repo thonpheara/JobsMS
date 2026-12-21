@@ -13,9 +13,15 @@
     $rawStatus   = strtolower(trim((string) $status));
     $isWithdrawn = $rawStatus === 'withdrawn';
     $isRejected  = $rawStatus === 'rejected';
+    $isDeclined  = $rawStatus === 'declined';
+    $isOffered   = $rawStatus === 'offered';
 
-    // Map 'pending' status to 'applied' step
-    $normalized = ($rawStatus === 'pending') ? 'applied' : $rawStatus;
+    // Map 'pending' status to 'applied' step and 'offered' to final offer-pending step
+    $normalized = match ($rawStatus) {
+        'pending' => 'applied',
+        'offered' => 'accepted',
+        default   => $rawStatus,
+    };
 
     // Define ordered steps
     $steps = [
@@ -23,7 +29,7 @@
         'under_review' => ['label' => 'Under Review',  'icon' => 'fa-solid fa-hourglass-half'],
         'shortlisted'  => ['label' => 'Shortlisted',   'icon' => 'fa-solid fa-list-check'],
         'interviewed'  => ['label' => 'Interviewed',   'icon' => 'fa-solid fa-calendar-check'],
-        'accepted'     => ['label' => 'Accepted',      'icon' => 'fa-solid fa-trophy'],
+        'accepted'     => ['label' => $isOffered ? 'Offer Sent' : 'Accepted', 'icon' => $isOffered ? 'fa-solid fa-envelope-open-text' : 'fa-solid fa-trophy'],
     ];
 
     $stepKeys   = array_keys($steps);
@@ -46,6 +52,15 @@
                 <i class="fa-solid fa-ban text-[11px]"></i>
             </div>
             <span>You withdrew this application.</span>
+        </div>
+
+    {{-- Declined Offer Banner --}}
+    @elseif ($isDeclined)
+        <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold">
+            <div class="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-handshake-slash text-[11px]"></i>
+            </div>
+            <span>You declined this job offer.</span>
         </div>
 
     {{-- Rejected Banner --}}

@@ -18,6 +18,13 @@ class Application extends Model
         'custom_resume_path',
         'status',
         'company_notes',
+        'offer_salary',
+        'offer_start_date',
+        'offer_expires_at',
+        'offer_notes',
+        'offer_sent_at',
+        'offer_responded_at',
+        'offer_decline_reason',
         'applied_at',
         'reviewed_at',
     ];
@@ -27,6 +34,11 @@ class Application extends Model
         return [
             'applied_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'offer_salary' => 'decimal:2',
+            'offer_start_date' => 'date',
+            'offer_expires_at' => 'date',
+            'offer_sent_at' => 'datetime',
+            'offer_responded_at' => 'datetime',
         ];
     }
 
@@ -68,6 +80,21 @@ class Application extends Model
     public function isShortlisted(): bool
     {
         return $this->status === 'shortlisted';
+    }
+
+    public function isOffered(): bool
+    {
+        return $this->status === 'offered';
+    }
+
+    public function isDeclined(): bool
+    {
+        return $this->status === 'declined';
+    }
+
+    public function canRespondToOffer(): bool
+    {
+        return $this->status === 'offered';
     }
 
     public function isRejected(): bool

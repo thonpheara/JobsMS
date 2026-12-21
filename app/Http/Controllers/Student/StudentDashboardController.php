@@ -112,15 +112,22 @@ class StudentDashboardController extends Controller
             : [];
         $savedJobsCount = count($bookmarkedPostIds);
 
-        $upcomingInterviews = $student
-            ? Interview::with(['application.internshipPost.companyProfile'])
-                ->whereHas('application', fn ($q) => $q->where('student_profile_id', $student->id))
+        $upcomingInterviewsCount = 0;
+        if ($student) {
+            $upcomingQuery = Interview::with(['application.internshipPost.companyProfile'])
+                ->whereHas('application', fn ($q) => $q
+                    ->where('student_profile_id', $student->id)
+                    ->whereNotIn('status', ['offered', 'accepted', 'declined', 'rejected', 'withdrawn'])
+                )
                 ->whereIn('status', ['scheduled', 'confirmed', 'reschedule_requested'])
                 ->where('scheduled_at', '>=', now()->subHours(2))
-                ->orderBy('scheduled_at', 'asc')
-                ->take(3)
-                ->get()
-            : collect();
+                ->orderBy('scheduled_at', 'asc');
+
+            $upcomingInterviewsCount = (clone $upcomingQuery)->count();
+            $upcomingInterviews = $upcomingQuery->take(2)->get();
+        } else {
+            $upcomingInterviews = collect();
+        }
 
         $readinessChecks = [
             ['label' => 'Major', 'done' => !empty($student?->major)],
@@ -140,6 +147,7 @@ class StudentDashboardController extends Controller
             'stats',
             'recommendedPosts',
             'upcomingInterviews',
+            'upcomingInterviewsCount',
             'savedJobsCount',
             'bookmarkedPostIds',
             'readiness'

@@ -1,5 +1,21 @@
 <x-layout>
-    <div class="space-y-4 sm:space-y-5">
+    <div class="space-y-4 sm:space-y-5"
+         x-data="{
+             rescheduleModalOpen: false,
+             rescheduleUrl: '',
+             rescheduleJobTitle: '',
+             rescheduleCompanyName: '',
+             rescheduleReason: '',
+             rescheduleSubmitting: false,
+             openRescheduleModal(url, jobTitle, companyName) {
+                 this.rescheduleUrl = url;
+                 this.rescheduleJobTitle = jobTitle;
+                 this.rescheduleCompanyName = companyName;
+                 this.rescheduleReason = '';
+                 this.rescheduleSubmitting = false;
+                 this.rescheduleModalOpen = true;
+             }
+         }">
 
         <!-- Header Banner -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
@@ -43,22 +59,18 @@
         <!-- Upcoming Interviews Banner (Shown when student has upcoming/pending interviews) -->
         @if(isset($upcomingInterviews) && $upcomingInterviews->isNotEmpty())
             <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-50/90 via-white to-emerald-50/50 border border-indigo-200/80 shadow-xs shrink-0 space-y-2.5">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <h4 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-2">
                         <i class="fa-solid fa-calendar-check text-indigo-600"></i>
-                        <span>Upcoming Interview Invitations ({{ $upcomingInterviews->count() }})</span>
+                        <span>Upcoming Interview Invitations ({{ $upcomingInterviewsCount ?? $upcomingInterviews->count() }})</span>
                     </h4>
-                    <a href="{{ route('student.applications.index') }}" class="text-[11px] font-bold text-indigo-700 hover:underline">
+                    <a href="{{ route('student.applications.index', ['tab' => 'interviews']) }}" class="text-[11px] font-bold text-indigo-700 hover:underline shrink-0">
                         Manage in Applications &rarr;
                     </a>
                 </div>
                 @php
                     $ivCount = $upcomingInterviews->count();
-                    $ivGridClass = match (true) {
-                        $ivCount === 1 => 'grid-cols-1',
-                        $ivCount === 2 => 'grid-cols-1 md:grid-cols-2',
-                        default        => 'grid-cols-1 md:grid-cols-3',
-                    };
+                    $ivGridClass = $ivCount === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2';
                 @endphp
                 <div class="grid {{ $ivGridClass }} gap-2.5">
                     @foreach($upcomingInterviews as $interview)
@@ -97,6 +109,12 @@
                             </div>
                             <div class="flex items-center gap-2 {{ $ivCount === 1 ? 'sm:pt-0 sm:border-t-0 sm:shrink-0' : '' }} pt-1.5 border-t border-slate-100">
                                 @if($interview->status === 'scheduled' && !$interview->confirmed_by_student)
+                                    <button type="button"
+                                            @click="openRescheduleModal('{{ route('student.interviews.reschedule', $interview) }}', '{{ addslashes($ivPost?->title ?? 'Interview') }}', '{{ addslashes($ivCompany?->company_name ?? '') }}')"
+                                            class="{{ $ivCount === 1 ? '' : 'flex-1' }} inline-flex items-center justify-center gap-1 py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap">
+                                        <i class="fa-solid fa-clock-rotate-left text-amber-600 text-[10px]"></i>
+                                        <span>Reschedule</span>
+                                    </button>
                                     <form action="{{ route('student.interviews.confirm', $interview) }}" method="POST" class="{{ $ivCount === 1 ? '' : 'flex-1' }}">
                                         @csrf
                                         <button type="submit" class="w-full py-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap">
@@ -477,6 +495,8 @@
             </div>
 
         </div>
+
+        @include('student.partials.reschedule-modal')
 
     </div>
 </x-layout>

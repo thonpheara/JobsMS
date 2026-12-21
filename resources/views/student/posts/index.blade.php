@@ -177,15 +177,18 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-briefcase text-emerald-600 mr-1"></i>Opportunity Type
                     </label>
-                    <select name="opportunity_type"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="all" @selected($fOppType === 'all')>🌐 All Opportunities</option>
-                        <option value="internship" @selected($fOppType === 'internship')>🎓 Internship Only</option>
-                        <option value="job" @selected($fOppType === 'job')>💼 All Jobs (Full/Part/Contract)</option>
-                        <option value="full_time" @selected($fOppType === 'full_time')>💼 Full-Time Job</option>
-                        <option value="part_time" @selected($fOppType === 'part_time')>🕒 Part-Time Job</option>
-                        <option value="contract" @selected($fOppType === 'contract')>📄 Contract Job</option>
-                    </select>
+                    <x-filter-select
+                        name="opportunity_type"
+                        :value="$fOppType"
+                        :options="[
+                            ['value' => 'all', 'label' => 'All Opportunities', 'dot' => 'bg-slate-400'],
+                            ['value' => 'internship', 'label' => 'Internship Only', 'dot' => 'bg-emerald-500 ring-2 ring-emerald-100'],
+                            ['value' => 'job', 'label' => 'All Jobs (Full/Part/Contract)', 'dot' => 'bg-indigo-500 ring-2 ring-indigo-100'],
+                            ['value' => 'full_time', 'label' => 'Full-Time Job', 'dot' => 'bg-blue-500 ring-2 ring-blue-100'],
+                            ['value' => 'part_time', 'label' => 'Part-Time Job', 'dot' => 'bg-amber-500 ring-2 ring-amber-100'],
+                            ['value' => 'contract', 'label' => 'Contract Job', 'dot' => 'bg-purple-500 ring-2 ring-purple-100'],
+                        ]"
+                    />
                 </div>
 
                 {{-- Work Mode --}}
@@ -193,13 +196,16 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-laptop-house text-indigo-600 mr-1"></i>Work Mode
                     </label>
-                    <select name="type"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="" @selected(empty($fWorkType))>Any Work Mode</option>
-                        <option value="on_site" @selected($fWorkType === 'on_site')>🏢 On-Site (Office)</option>
-                        <option value="remote" @selected($fWorkType === 'remote')>🏠 Remote (Work from Home)</option>
-                        <option value="hybrid" @selected($fWorkType === 'hybrid')>🔄 Hybrid (Flexible)</option>
-                    </select>
+                    <x-filter-select
+                        name="type"
+                        :value="$fWorkType"
+                        :options="[
+                            ['value' => '', 'label' => 'Any Work Mode', 'dot' => 'bg-slate-400'],
+                            ['value' => 'on_site', 'label' => 'On-Site (Office)', 'dot' => 'bg-emerald-500 ring-2 ring-emerald-100'],
+                            ['value' => 'remote', 'label' => 'Remote (Work from Home)', 'dot' => 'bg-indigo-500 ring-2 ring-indigo-100'],
+                            ['value' => 'hybrid', 'label' => 'Hybrid (Flexible)', 'dot' => 'bg-amber-500 ring-2 ring-amber-100'],
+                        ]"
+                    />
                 </div>
 
                 {{-- Experience Level --}}
@@ -207,14 +213,17 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-graduation-cap text-amber-600 mr-1"></i>Experience Level
                     </label>
-                    <select name="experience_level"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="all" @selected($fExpLevel === 'all')>Any Experience Level</option>
-                        <option value="no_experience" @selected($fExpLevel === 'no_experience')>🌱 No Experience Required</option>
-                        <option value="entry_level" @selected($fExpLevel === 'entry_level')>🎓 Entry Level / Fresh Grad</option>
-                        <option value="junior" @selected($fExpLevel === 'junior')>⚡ Junior (1-2 years)</option>
-                        <option value="mid_level" @selected($fExpLevel === 'mid_level')>🚀 Mid-Level (3+ years)</option>
-                    </select>
+                    <x-filter-select
+                        name="experience_level"
+                        :value="$fExpLevel"
+                        :options="[
+                            ['value' => 'all', 'label' => 'Any Experience Level', 'dot' => 'bg-slate-400'],
+                            ['value' => 'no_experience', 'label' => 'No Experience Required', 'dot' => 'bg-emerald-500 ring-2 ring-emerald-100'],
+                            ['value' => 'entry_level', 'label' => 'Entry Level / Fresh Grad', 'dot' => 'bg-sky-500 ring-2 ring-sky-100'],
+                            ['value' => 'junior', 'label' => 'Junior (1-2 years)', 'dot' => 'bg-amber-500 ring-2 ring-amber-100'],
+                            ['value' => 'mid_level', 'label' => 'Mid-Level (3+ years)', 'dot' => 'bg-indigo-500 ring-2 ring-indigo-100'],
+                        ]"
+                    />
                 </div>
 
                 {{-- Category --}}
@@ -222,15 +231,18 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-layer-group text-purple-600 mr-1"></i>Category
                     </label>
-                    <select name="category"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="" @selected(empty($fCategory))>All Categories</option>
-                        <option value="General IT" @selected($fCategory === 'General IT')>General IT</option>
-                        <option value="Software Engineering" @selected($fCategory === 'Software Engineering')>Software Engineering</option>
-                        <option value="Networking & Security" @selected($fCategory === 'Networking & Security')>Networking & Security</option>
-                        <option value="Design & UI/UX" @selected($fCategory === 'Design & UI/UX')>Design & UI/UX</option>
-                        <option value="Business Administration" @selected($fCategory === 'Business Administration')>Business Administration</option>
-                    </select>
+                    <x-filter-select
+                        name="category"
+                        :value="$fCategory"
+                        :options="[
+                            ['value' => '', 'label' => 'All Categories', 'dot' => 'bg-slate-400'],
+                            ['value' => 'General IT', 'label' => 'General IT', 'dot' => 'bg-emerald-500 ring-2 ring-emerald-100'],
+                            ['value' => 'Software Engineering', 'label' => 'Software Engineering', 'dot' => 'bg-indigo-500 ring-2 ring-indigo-100'],
+                            ['value' => 'Networking & Security', 'label' => 'Networking & Security', 'dot' => 'bg-sky-500 ring-2 ring-sky-100'],
+                            ['value' => 'Design & UI/UX', 'label' => 'Design & UI/UX', 'dot' => 'bg-purple-500 ring-2 ring-purple-100'],
+                            ['value' => 'Business Administration', 'label' => 'Business Administration', 'dot' => 'bg-amber-500 ring-2 ring-amber-100'],
+                        ]"
+                    />
                 </div>
             </div>
 
@@ -242,7 +254,7 @@
                         <i class="fa-solid fa-dollar-sign text-emerald-600 mr-1"></i>Min Compensation ($/mo)
                     </label>
                     <input type="number" name="salary_min" value="{{ $fSalaryMin }}" placeholder="e.g. 200" step="50" min="0"
-                           class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
+                           class="w-full h-9.5 px-3 text-xs rounded-xl bg-slate-50/90 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-slate-800">
                 </div>
 
                 {{-- Salary Max --}}
@@ -251,7 +263,7 @@
                         <i class="fa-solid fa-dollar-sign text-emerald-600 mr-1"></i>Max Compensation ($/mo)
                     </label>
                     <input type="number" name="salary_max" value="{{ $fSalaryMax }}" placeholder="e.g. 800" step="50" min="0"
-                           class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
+                           class="w-full h-9.5 px-3 text-xs rounded-xl bg-slate-50/90 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-slate-800">
                 </div>
 
                 {{-- Date Posted --}}
@@ -259,13 +271,16 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-clock text-sky-600 mr-1"></i>Date Posted
                     </label>
-                    <select name="date_posted"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="" @selected(empty($fDatePosted))>Any Time</option>
-                        <option value="24h" @selected($fDatePosted === '24h')>Past 24 Hours</option>
-                        <option value="7d" @selected($fDatePosted === '7d')>Past Week (7 Days)</option>
-                        <option value="30d" @selected($fDatePosted === '30d')>Past Month (30 Days)</option>
-                    </select>
+                    <x-filter-select
+                        name="date_posted"
+                        :value="$fDatePosted"
+                        :options="[
+                            ['value' => '', 'label' => 'Any Time', 'icon' => 'fa-regular fa-calendar'],
+                            ['value' => '24h', 'label' => 'Past 24 Hours', 'icon' => 'fa-solid fa-bolt'],
+                            ['value' => '7d', 'label' => 'Past Week (7 Days)', 'icon' => 'fa-regular fa-clock'],
+                            ['value' => '30d', 'label' => 'Past Month (30 Days)', 'icon' => 'fa-regular fa-calendar-days'],
+                        ]"
+                    />
                 </div>
 
                 {{-- Sort Order --}}
@@ -273,13 +288,16 @@
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                         <i class="fa-solid fa-arrow-down-wide-short text-slate-600 mr-1"></i>Sort By
                     </label>
-                    <select name="sort"
-                            class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-slate-800">
-                        <option value="newest" @selected($fSort === 'newest')>Newest First</option>
-                        <option value="deadline" @selected($fSort === 'deadline')>Closing Soonest</option>
-                        <option value="salary_high" @selected($fSort === 'salary_high' || $fSort === 'stipend')>Highest Salary / Stipend</option>
-                        <option value="salary_low" @selected($fSort === 'salary_low')>Lowest Salary</option>
-                    </select>
+                    <x-filter-select
+                        name="sort"
+                        :value="$fSort === 'stipend' ? 'salary_high' : $fSort"
+                        :options="[
+                            ['value' => 'newest', 'label' => 'Newest First', 'icon' => 'fa-regular fa-clock'],
+                            ['value' => 'deadline', 'label' => 'Closing Soonest', 'icon' => 'fa-solid fa-hourglass-half'],
+                            ['value' => 'salary_high', 'label' => 'Highest Salary / Stipend', 'icon' => 'fa-solid fa-arrow-trend-up'],
+                            ['value' => 'salary_low', 'label' => 'Lowest Salary', 'icon' => 'fa-solid fa-arrow-trend-down'],
+                        ]"
+                    />
                 </div>
             </div>
 

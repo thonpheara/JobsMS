@@ -110,13 +110,13 @@
         function applicantStatusDonutChart(serverData) {
             return {
                 donutData: serverData || {
-                    labels: ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected'],
-                    data: [0, 0, 0, 0, 0],
-                    colors: ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E'],
+                    labels: ['Applied', 'Shortlisted', 'Interviewing', 'Accepted', 'Rejected', 'Withdrawn'],
+                    data: [0, 0, 0, 0, 0, 0],
+                    colors: ['#0EA5E9', '#14B8A6', '#6366F1', '#10B981', '#F43F5E', '#64748B'],
                     total: 0,
                     placementRate: 0,
-                    counts: { applied: 0, shortlisted: 0, interviewing: 0, accepted: 0, rejected: 0 },
-                    percentages: { applied: 0, shortlisted: 0, interviewing: 0, accepted: 0, rejected: 0 }
+                    counts: { applied: 0, shortlisted: 0, interviewing: 0, accepted: 0, rejected: 0, withdrawn: 0 },
+                    percentages: { applied: 0, shortlisted: 0, interviewing: 0, accepted: 0, rejected: 0, withdrawn: 0 }
                 },
                 chart: null,
                 init() {
@@ -504,17 +504,31 @@
                         </div>
                     </a>
 
-                    <!-- 5. Rejected (Spans 2 columns) -->
+                    <!-- 5. Rejected -->
                     <a href="{{ route('company.applicants.index', ['status' => 'rejected']) }}" 
-                       title="View Not Selected Candidates" 
-                       class="col-span-2 group/item flex items-center justify-between p-2.5 rounded-xl bg-rose-50/50 hover:bg-rose-100/80 border border-rose-100 hover:border-rose-300 transition-all hover:shadow-2xs">
+                       title="View Rejected Candidates" 
+                       class="group/item flex items-center justify-between p-2.5 rounded-xl bg-rose-50/50 hover:bg-rose-100/80 border border-rose-100 hover:border-rose-300 transition-all hover:shadow-2xs">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="w-2.5 h-2.5 rounded-full bg-rose-500 group-hover/item:scale-110 transition-transform shrink-0"></span>
-                            <span class="text-xs font-bold text-slate-700 group-hover/item:text-rose-900 transition-colors truncate">Not Selected / Rejected</span>
+                            <span class="text-xs font-bold text-slate-700 group-hover/item:text-rose-900 transition-colors truncate">Rejected</span>
                         </div>
                         <div class="text-right shrink-0">
                             <span class="text-xs font-black text-rose-900 group-hover/item:text-rose-950 transition-colors block" x-text="donutData.counts.rejected"></span>
                             <span class="text-[10px] text-slate-500" x-text="donutData.percentages.rejected + '%'"></span>
+                        </div>
+                    </a>
+
+                    <!-- 6. Withdrawn -->
+                    <a href="{{ route('company.applicants.index', ['status' => 'withdrawn']) }}" 
+                       title="View Withdrawn Applications" 
+                       class="group/item flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100 border border-slate-200/80 hover:border-slate-300 transition-all hover:shadow-2xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-500 group-hover/item:scale-110 transition-transform shrink-0"></span>
+                            <span class="text-xs font-bold text-slate-700 group-hover/item:text-slate-900 transition-colors truncate">Withdrawn</span>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-xs font-black text-slate-800 group-hover/item:text-slate-950 transition-colors block" x-text="donutData.counts.withdrawn ?? 0"></span>
+                            <span class="text-[10px] text-slate-500" x-text="(donutData.percentages.withdrawn ?? 0) + '%'"></span>
                         </div>
                     </a>
                 </div>

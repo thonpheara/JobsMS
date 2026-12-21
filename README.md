@@ -9,7 +9,7 @@
 [![Alpine.js](https://img.shields.io/badge/Alpine.js-3.x-8BC0D0?style=for-the-badge&logo=alpinedotjs&logoColor=white)](https://alpinejs.dev)
 [![Vite](https://img.shields.io/badge/Vite-7.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
 [![MySQL](https://img.shields.io/badge/MySQL-8.x-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com)
-[![Tests](https://img.shields.io/badge/Tests-133%20Passed%20(780%20assertions)-success?style=for-the-badge&logo=checkmarx&logoColor=white)](https://github.com/thonpheara/InternshipMS)
+[![Tests](https://img.shields.io/badge/Tests-150%20Passed%20(951%20assertions)-success?style=for-the-badge&logo=checkmarx&logoColor=white)](https://github.com/thonpheara/InternshipMS)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 **JobMS (Job & Internship Management System)** is an enterprise-grade full-stack platform and REST API backend built with **Laravel 12**, **Laravel Sanctum**, **Laravel Reverb WebSockets**, **Tailwind CSS v4**, **Alpine.js**, **Chart.js**, and **Vite 7**. It provides a unified ecosystem bridging university students, employer companies, and university administrators to streamline job & internship discovery, candidate applications, corporate verification, job vacancy moderation, interview scheduling, real-time bidirectional messaging, instant in-app alerts, SMTP password recovery, hiring & placement reporting, and institutional analytics.
@@ -80,8 +80,9 @@ The platform serves **three distinct roles** across Web and Mobile:
   - **Sorting:** *Newest*, *Impending Deadline*, *Salary (High to Low)*, *Salary (Low to High)*.
 - **❤️ Saved Jobs & Bookmarks System:** Bookmark vacancies with zero page reload using Alpine.js AJAX and manage saved opportunities in a dedicated `/student/bookmarks` interface with real-time sidebar count badges.
 - **✨ Smart Recommendation Engine:** Dynamic matching algorithm (`InternshipPost::recommendedFor($student)`) matching student degree major and technical skills against job requirements with relevance scoring, **Deadline Countdown** badges (*Closes Today*, *X days left*), Opportunity Type & Work Mode chips, and visual **Smart Match** badges.
-- **📊 Enhanced Student Dashboard (`/student/dashboard`):** Includes **Career Readiness** completeness bar, **Upcoming Interview Invitations** banner (automatically filtering out past interviews with responsive 1/2/3-column layout and 1-click *Confirm Attendance* & *Join Call*), clickable KPI summary cards, one-click AJAX bookmarking on recommended jobs, and mini 5-step application progress bars.
-- **📋 Filterable My Applications (`/student/applications`):** Status filter tabs (*All*, *In Review*, *Interviews*, *Action Needed*, *Accepted*, *Rejected / Withdrawn*) with live counts, search by role/company, and conditional pagination.
+- **📊 Enhanced Student Dashboard (`/student/dashboard`):** Includes **Career Readiness** completeness bar, **Upcoming Interview Invitations** banner (automatically filtering out past, completed, cancelled, and terminal-application interviews, sorted soonest first and capped at the **2** nearest upcoming interviews with *Confirm Attendance*, *Reschedule*, and *Join Call* actions), clickable KPI summary cards, one-click AJAX bookmarking on recommended jobs, and mini 5-step application progress bars.
+- **🎁 Job Offer Acceptance Workflow (`/student/applications`):** Students can inspect structured job offers (*salary*, *start date*, *expiry date*, *notes*) and directly **Accept** or **Decline** (with optional decline reason) on Web & Mobile API, automatically notifying the employer and closing full-slot listings upon acceptance.
+- **📋 Filterable My Applications (`/student/applications`):** Status filter tabs (*All*, *In Review*, *Interviews*, *Action Needed*, *Accepted*, *Rejected / Withdrawn*) with live counts, search by role/company, application-level interview confirm/reschedule fallback, and conditional pagination.
 - **Application Submission & Tailored Resumes:** Apply with statement of intent and choose between using default profile resume or attaching a **custom tailored CV** specific to that job vacancy.
 - **👁️ Application Submission & Cover Letter Preview Modal:** In-app inspection modal to review submitted cover letters (with word counter and one-click copy), view embedded PDF resumes in an interactive reader, and read recruiter feedback without page redirects.
 - **Application Progress Timeline:** Interactive 5-step visual progress bar component (`<x-application-timeline />`) tracking each application from *Applied* ➔ *Under Review* ➔ *Shortlisted* ➔ *Interviewed* ➔ *Accepted*, with dedicated banners for *Withdrawn* and *Rejected* states.
@@ -117,8 +118,8 @@ The platform serves **three distinct roles** across Web and Mobile:
   - **Isolated Draft State:** Draft listings remain completely private to the host company, bypassing the administrator moderation queue and student searches.
   - **One-Click Draft Submission:** Dedicated green **"Submit"** quick-action in the listings table (`POST /company/posts/{id}/submit` & `POST /api/company/posts/{id}/submit`) and edit modal allows instant transition from `draft` to `pending_approval` with automated administrator notifications.
 - **Applicant Review Pipeline Board (Feature 2.1):** Multi-stage column-based Kanban tracking board with HTML5 drag-and-drop optimistic status updates, dual-view toggle (*Kanban Board* vs *Table List*), and state persistence.
-- **🗓️ Candidate Interview Scheduling (Feature 2.4):**
-  - **Company Scheduling Modal:** Recruiter selects meeting format (**Online Video** with Google Meet/Zoom link or **In-Person** office location), local date/time, and preparation instructions.
+- **🗓️ Candidate Interview Scheduling & Auto-Advance (Feature 2.4):**
+  - **Company Scheduling Modal:** Recruiter selects meeting format (**Online Video** with Google Meet/Zoom link or **In-Person** office location), local date/time, and preparation instructions. Scheduling an interview automatically advances early stages (`pending`, `applied`, `under_review`, `reviewed`, `shortlisted`) to `interviewed`.
   - **Dual Notification Dispatch:** Triggers in-app notification, real-time WebSocket broadcast, and formatted notification emails (`MailMessage`).
   - **Student Response Workflow:** Student can **"Confirm Attendance"** or **"Request Reschedule"** with explanation.
   - **Multi-Channel Message Visibility:** Reschedule reasons are prominently displayed on Kanban cards, in Table rows, inside the Schedule modal, in notifications, and automatically injected into the direct Chat conversation thread.
@@ -129,9 +130,9 @@ The platform serves **three distinct roles** across Web and Mobile:
 - **📅 Dedicated Interview Management Portal (`/company/interviews`):** Centralized interview hub with 4 KPI cards (*Total*, *Today*, *Upcoming*, *Reschedule Requests*), status tabs, custom Alpine.js filters (*Job Listing*, *Meeting Format*, *Search*), custom Calendar & Time Picker dropdowns, 1-click *Reschedule / Update*, and *Post-Interview Evaluation* (*Mark Completed* / *Cancel*).
 - **📋 Enhanced Jobs & Internship Management (`/company/posts`):** Custom *Work Mode* and *Sort* dropdowns (*Newest*, *Most Applicants*, *Closing Soon*), **Filled Slots Progress Bar** (`Hired / Slots`), **Job Detail Preview Modal**, and **1-Click Close / Reopen** toggle (`POST /company/posts/{id}/toggle-close`).
 - **💬 Upgraded Candidate Messaging (`/company/messages`):** Stage filter pills (*All*, *Unread*, *Interviewing*, *Hired*), **Quick Stage Changer** dropdown in chat header, **Pinned Interview Context Banner** with direct video call link, date dividers, auto-linked URLs, and one-click Quick Reply templates (*Send Interview Details*, *Send Offer*).
-- **🏢 Upgraded Company Profile (`/company/profile`):** Dynamic verification status alerts (*Pending* / *Rejected* with admin feedback), **Profile Completeness Progress Bar** with missing-field jump chips, **Live Logo & Cover Banner Previews** (`cover_path`, `cover_url`), **Student Public View Preview Modal**, custom **Industry Sector Dropdown**, character counter, and password strength meter.
+- **🏢 Upgraded Company Profile (`/company/profile`):** Dynamic verification status alerts (*Pending* / *Rejected* with admin feedback), **Profile Completeness Progress Bar** with missing-field jump chips, **Editable Account Login Email**, **Live Logo & Cover Banner Previews** (`cover_path`, `cover_url`), **Student Public View Preview Modal**, custom **Industry Sector Dropdown**, character counter, and password strength meter.
 - **👤 Candidate Profile Inspection (`/company/students/{student}`):** Dedicated recruiter-facing candidate profile view accessible from *Applicants*, *Interviews*, *Messages*, and *Hiring Reports*, displaying academic credentials, GPA, skills, bio, resume link, and application history.
-- **📊 Company Hiring Reports (`/company/reports`):** Filterable hiring audit table by *Job Listing*, *Status*, *From/To Date* (custom calendar dropdowns), and *Search*, with one-click **UTF-8 CSV Export** and **Print / Save PDF** view.
+- **📊 Company Hiring Reports (`/company/reports`):** Unified Admin-style table card with auto-submit inline filters (*Job Listing*, *Status* including *Offer Sent* & *Offer Declined*, *From/To Date* calendar pickers, and *Search*), live filtered & clickable KPI cards, pagination (`15/page`), filter-aware **UTF-8 CSV Export** (with Offer Salary & Start Date), and **Print / Save PDF** view (including Interview & Offer columns).
 - **🔔 Smart Role-Aware Sidebar Badges:** Real-time sidebar status pills and pending counters across all 3 portals — Admin (*Pending Companies*, *Pending Job Approvals*), Company (*Rejected/Pending Jobs*, *New Applicants*, *Reschedule Requests*, *Verification Badge*), and Student (*Unconfirmed Interview Invitations*).
 - **⚡ Real-Time Candidate Chat (WebSockets):** Seamless live messaging channel with applicants featuring instant message dispatch, live incoming chat bubbles, and auto-updated unread counts.
 - **Company Security & Password Management:** Dedicated "Security & Password" tab for recruiter password changes with authentication validation and visibility toggles.
@@ -150,9 +151,13 @@ The platform serves **three distinct roles** across Web and Mobile:
 - **Job Posts Moderation Queue (`/admin/approvals`):** Review, approve, reject, close, re-approve, or revert employer job postings with pagination, live counts, unverified-company guards, and Job Detail & Reject modals.
 - **User Management (`/admin/users`):** Complete CRUD for Student and Company accounts with modal-based creation/editing/inspection, quick active/suspended status toggle (`PATCH /admin/users/{user}/toggle-status`), authenticated admin resume download (`GET /admin/users/{user}/resume`), password generator, unique `student_id_number` validation, Sanctum token revocation on deactivate/delete/password-reset, automatic closing of company posts on delete, and self-delete admin protection.
 - **Placement & Outcome Reports (`/admin/reports`, `/admin/reports/print`):**
-  - Dynamic filtered KPI summary cards reflecting the active filters (*Status* including *Withdrawn*, *Company*, *Department/Major*, *Academic Year*, and *Student/Email Search*) with pagination.
+  - Dynamic filtered KPI summary cards reflecting the active filters (*Status* including *Offer Sent*, *Offer Declined*, & *Withdrawn*, *Company*, *Department/Major*, *Academic Year*, and *Student/Email Search*) with pagination.
   - One-click **UTF-8 CSV Spreadsheet Export** (`/admin/reports/export-csv`) with memory-safe `chunk(500)` streaming, **CSV formula injection protection**, leading-zero phone preservation for Excel, filter-aware `jobms_placement_report_*` filenames, full Job & Internship columns (*Location*, *Opportunity Type*, *Experience Level*, *Duration*, *Stipend / Salary Min & Max*), and live record count / empty-state button UX.
   - **Formal Academic Audit Print / PDF Report** (`/admin/reports/print`) featuring the **JobMS** brand letterhead & emerald double divider, `Official Job & Internship Placement Report` title, `JMS-REP-*` Document ID, **Portrait / Landscape** toggle, `Asia/Phnom_Penh` timezone formatting, A4 `@media print` page-break protection, summary `<tfoot>` with average stipend, and symmetrical signature blocks pre-filled with the logged-in administrator's name.
+- **💾 System Backups & Recovery Console (`/admin/backups`):**
+  - Powered by **`spatie/laravel-backup`** + `BackupService` for Windows (WAMP/XAMPP) and Linux environments (`mysqldump` + pure-PHP fallback).
+  - Supports **Full Backup** (MySQL Database + Uploaded Resumes/Logos/Files) and **Database Only** backups, with daily scheduled backups (`01:00` AM `Asia/Phnom_Penh`) & 30-day retention cleanup (`01:30` AM) via `routes/console.php`.
+  - Secure private archive listing (`storage/app/private/backups/`), download, cleanup, deletion, and password-confirmed scoped **Restore** (*Full*, *Database Only*, *Files Only*) with **Zip-Slip path traversal protection**.
 - **Admin Profile & Security (`/admin/profile`):** Sticky profile summary card, live avatar preview, database-driven account status & timestamps, full-width password update form with live strength meter (shown while typing), and automatic Sanctum token revocation + session regeneration on password change.
 - **Unified Topbar & Sidebar Navigation:** Clean calendar date display, synchronized role labels (`Student`, `Company`, `Administrator`), real-time sidebar pending counters, and topbar quick-navigation menu.
 
@@ -235,6 +240,10 @@ All API endpoints return a predictable, strongly-typed JSON envelope:
 | **`GET`** | `/api/student/applications` | `role:student` | List all submitted student applications and review stages |
 | **`GET`** | `/api/student/applications/{id}` | `role:student` | Detailed application status tracker (review feedback, timeline) |
 | **`POST`** | `/api/student/applications/{id}/withdraw` | `role:student` | Self-service application withdrawal (pending review only) |
+| **`POST`** | `/api/student/applications/{id}/offer/accept` | `role:student` | Student accepts a pending job offer (auto-closes full-slot posts) |
+| **`POST`** | `/api/student/applications/{id}/offer/decline` | `role:student` | Student declines a pending job offer with optional reason |
+| **`POST`** | `/api/student/applications/{id}/interview/confirm` | `role:student` | Fallback interview confirmation by application ID |
+| **`POST`** | `/api/student/applications/{id}/interview/reschedule` | `role:student` | Fallback interview reschedule request by application ID |
 | **`GET`** | `/api/student/companies/{id}` | `role:student` | View host company public profile (`cover_url`, `logo_url`, verification badge) & active vacancies |
 | **`GET`** | `/api/company/dashboard` | `role:company` | Employer dashboard stats, vacancy counts, and pipeline summary |
 | **`GET`** | `/api/company/profile` | `role:company` | Get host employer corporate profile details (`active_posts_count`, `completeness_percent`, `cover_url`) |
@@ -449,6 +458,7 @@ sequenceDiagram
 | **User Management (CRUD Students & Employers)** | Web Portal Only | ❌ | ❌ | ❌ | ✅ |
 | **University Analytics (Trends + Outcomes Donut)** | Web Portal Only | ❌ | ❌ | ❌ | ✅ |
 | **Institutional Placement Reports (CSV & Print)** | Web Portal Only | ❌ | ❌ | ❌ | ✅ |
+| **System Backups & Recovery Console** | Web Portal Only | ❌ | ❌ | ❌ | ✅ |
 
 ### 4. Layered Architectural Breakdown
 
@@ -576,6 +586,15 @@ cd InternshipMS
    VITE_REVERB_HOST="${REVERB_HOST}"
    VITE_REVERB_PORT="${REVERB_PORT}"
    VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+
+   # System Backup & Restore (Spatie Laravel Backup + WAMP/XAMPP)
+   BACKUP_NAME=JobMS
+   BACKUP_DISKS=backups
+   # Windows WAMP/XAMPP/Laragon path to mysqldump.exe & mysql.exe (optional, pure-PHP fallback built in)
+   DB_DUMP_BINARY_PATH=
+   DB_DUMP_SKIP_SSL=true
+   BACKUP_ARCHIVE_PASSWORD=
+   BACKUP_NOTIFICATION_EMAIL=
    ```
 
 ---
@@ -721,9 +740,11 @@ php artisan test
 ### Test Suite Summary:
 - **`AuthFlowTest` (7 tests):** Web login, registration, inactive account blocking, forgot-password link dispatch, password reset token flow, and logout.
 - **`AuthApiFlowTest` (3 tests):** Mobile API forgot-password, reset-password with token revocation, and validation error handling.
-- **`StudentDashboardUpdatesTest` (1 test):** Filtering past interviews from upcoming invitations, KPI counts, and student dashboard data accuracy.
+- **`AdminBackupTest` (5 tests):** Admin-only RBAC guards, backup console & archive listing, download & safe delete, password-confirmed scoped restore, and Zip-Slip path traversal protection.
+- **`OfferAcceptanceWorkflowTest` (3 tests):** Sending job offers with salary/start/expiry details, student accept/decline on Web & API, automatic vacancy closing when slots fill, and offer workflow authorization guards.
+- **`StudentDashboardUpdatesTest` (2 tests):** Filtering past/terminal interviews, 2-card upcoming interview cap, dashboard Reschedule modal, application-level reschedule fallback without an existing interview row, KPI counts, and student dashboard data accuracy.
 - **`StudentPhase1FeaturesTest` (7 tests):** Post bookmarking toggle and listing, advanced filter (stipend has/none/min, deadline soon) and sorting, self-service application withdrawal, rejection of withdrawal on reviewed/accepted applications, re-applying after withdrawal, company public profile with active vacancies, and skills/major smart recommendation ranking.
-- **`AndroidApiTest` (8 tests):** Sanctum token authentication, invalid credential rejection, student registration via API, Bearer token authorization guards, student dashboard & posts browsing, job application submission, role authorization enforcement (`role:company` vs `role:student`), conversation chat dispatch, and in-app notifications.
+- **`AndroidApiTest` (12 tests):** Sanctum token authentication, invalid credential rejection, student registration via API, Bearer token authorization guards, student dashboard (including 2-card upcoming interview cap) & posts browsing, job application submission, scheduled & fallback interview confirm/reschedule, company login email update via API/Web, role authorization enforcement (`role:company` vs `role:student`), conversation chat dispatch, and in-app notifications.
 - **`UserProfileAvatarTest` (6 tests):** User model avatar and initials accessors, company profile logo accessors, admin profile view & avatar upload, password changes with token revocation, route security guards, and topbar user info rendering.
 - **`RealtimeBroadcastingTest` (4 tests):** Real-time WebSockets event broadcasting (`MessageSent`), instant AJAX transmission for Student & Company messaging, `AppNotification` broadcast verification (`ShouldBroadcastNow`), and channel participant authorization security.
 - **`AdminDashboardUpdatesTest` (2 tests):** Monthly chart grouping by `applied_at`, Donut `Rejected / Withdrawn` breakdown, and live Pending Moderation Queue visibility/empty-state hiding.
@@ -739,13 +760,13 @@ php artisan test
 - **`CompanyKanbanTest` (8 tests):** Company applicant review board with Kanban data preload, drag-and-drop AJAX PATCH stage transition, standard form PUT updates, cross-company applicant authorization guards, student access restrictions (302 web redirect / 403 JSON), immutability of withdrawn candidate applications, bulk applicant status updates, and reschedule request filtering.
 - **`CompanyPostDuplicateTest` (5 tests):** Web post duplication with title copy and draft status, auto-redirect to edit modal, cross-company authorization rejection (403), student access rejection, mobile REST API duplicate endpoint, and unauthorized API clone rejection (404).
 - **`CompanyPostDraftModeTest` (6 tests):** Saving posts as private draft without admin notification, submitting directly for review with admin notification dispatch, one-click draft submission from listings table, isolation of drafts from admin moderation queues, invisibility of drafts to student candidate browsing, and mobile REST API draft management.
-- **`CompanyInterviewSchedulingTest` (8 tests):** Company scheduling online video / in-person interviews via web modal, auto-advancing status to interviewed, student notification dispatch (mail + DB + broadcast), student attendance confirmation via web, student reschedule request with conflict reason, cross-company scheduling authorization security (403), isolation of withdrawn candidate applications, and full end-to-end scheduling/confirm/reschedule workflow via Android REST API.
-- **`CompanyDashboardAnalyticsTest` (6 tests):** Company dashboard chart rendering (Bar chart of top 5 posts & Donut chart of applicant status breakdown), empty state handling when no candidacies exist, strict isolation from other companies' post analytics, upcoming interviews & reschedule alerts, unauthorized access restrictions, and mobile Android REST API analytics payload verification.
+- **`CompanyInterviewSchedulingTest` (9 tests):** Company scheduling online video / in-person interviews via web modal, auto-advancing early stages (`under_review`, `shortlisted`) to `interviewed` on Web & API, student notification dispatch (mail + DB + broadcast), student attendance confirmation via web, student reschedule request with conflict reason, cross-company scheduling authorization security (403), isolation of withdrawn candidate applications, and full end-to-end scheduling/confirm/reschedule workflow via Android REST API.
+- **`CompanyDashboardAnalyticsTest` (7 tests):** Company dashboard chart rendering (Bar chart of top 5 posts & Donut chart of applicant status breakdown), empty state handling when no candidacies exist, strict isolation from other companies' post analytics, active job vs listing breakdown, upcoming interviews & reschedule alerts, unauthorized access restrictions, and mobile Android REST API analytics payload verification.
 - **`JobAndInternshipOpportunityTest` (7 tests):** Unified Job (*Full-Time*, *Part-Time*, *Contract*) and Internship posting validation, experience levels, salary min/max range filtering, opportunity type tabs, and student API multi-filter queries.
-- **`CompanyPortalUpdatesTest` (9 tests):** Dedicated Interview Management (`/company/interviews`) filtering & lifecycle (schedule, reschedule, complete/cancel, 403 cross-company guard), 1-click job close/reopen (`toggle-close`), real company verification status & active listing counts, candidate profile view (`/company/students/{student}` & `/api/company/students/{id}`), company hiring reports (Web, CSV, Print & API), and company cover banner upload (Web & API).
+- **`CompanyPortalUpdatesTest` (11 tests):** Dedicated Interview Management (`/company/interviews`) filtering & lifecycle (schedule, reschedule, complete/cancel, 403 cross-company guard), 1-click job close/reopen (`toggle-close`), real company verification status & active listing counts, candidate profile view (`/company/students/{student}` & `/api/company/students/{id}`), live-filtered company hiring reports with `Offer Sent`/`Declined` statuses (Web, CSV, Print & API), and company cover banner upload (Web & API).
 - **`ExampleTest` (1 test):** Application baseline and unit integrity.
 
-**Result:** `133 passed (780 assertions)` (100% green suite across all 25 test classes)
+**Result:** `150 passed (951 assertions)` (100% green suite across all 27 Feature test classes)
 
 ---
 
@@ -780,6 +801,7 @@ InternshipMS/
 │   │   │   ├── Admin/
 │   │   │   │   ├── AdminDashboardController.php       # Dashboard metrics & Chart.js data
 │   │   │   │   ├── AdminProfileController.php         # Admin avatar & password management
+│   │   │   │   ├── BackupController.php               # System backup & restore console controller
 │   │   │   │   ├── CompanyVerificationController.php  # Company approval/rejection queue
 │   │   │   │   ├── PostApprovalController.php         # Job post moderation queue
 │   │   │   │   ├── ReportController.php               # Placement reports, CSV export, Print view
@@ -821,9 +843,12 @@ InternshipMS/
 │   │   ├── Message.php                                # Chat messages
 │   │   ├── StudentProfile.php                         # Student details & resume paths
 │   │   └── User.php                                   # Base user accounts, avatars, initials & roles
-│   └── Notifications/
-│       └── AppNotification.php                        # Real-time broadcastable database notification class
+│   ├── Notifications/
+│   │   └── AppNotification.php                        # Real-time broadcastable database notification class
+│   └── Services/
+│       └── BackupService.php                          # Full/DB backup, retention cleanup & Zip-Slip safe restore
 ├── config/
+│   ├── backup.php                                     # Spatie laravel-backup configuration
 │   ├── broadcasting.php                               # Broadcast connections (Reverb, Pusher, etc.)
 │   ├── reverb.php                                     # Laravel Reverb server configuration
 │   └── sanctum.php                                    # Laravel Sanctum token configuration
@@ -842,17 +867,18 @@ InternshipMS/
 │   │   ├── bootstrap.js                               # Axios & Echo bootstrapper
 │   │   └── echo.js                                    # Laravel Echo & Pusher-js client configuration
 │   └── views/
-│       ├── Admin/                                     # Admin views (dashboard, profile, reports, verification, users)
-│       ├── company/                                   # Company views (pipeline, dashboard, posts, profile, chat)
-│       ├── student/                                   # Student views (browse, apply, profile, resumes, chat)
-│       ├── components/                                # Shared Blade components (topbar, sidebar, layout)
+│       ├── Admin/                                     # Admin views (dashboard, profile, backups, reports, verification, users)
+│       ├── company/                                   # Company views (pipeline, dashboard, posts, interviews, reports, profile, chat)
+│       ├── student/                                   # Student views (browse, apply, profile, partials, resumes, chat)
+│       ├── components/                                # Shared Blade components (topbar, sidebar, layout, filter-select, timeline)
 │       └── auth/                                      # Login, Registration, Forgot & Reset Password views
 ├── routes/
-│   ├── api.php                                        # Mobile Android REST API routes (Sanctum)
+│   ├── api.php                                        # Mobile Android REST API routes (Sanctum, 63 routes)
 │   ├── channels.php                                   # WebSocket private channel authorization rules
+│   ├── console.php                                    # Scheduled daily 01:00 AM backup & 01:30 AM cleanup
 │   └── web.php                                        # Web routes & storage streaming fallback
 └── tests/
-    └── Feature/                                       # 133 automated tests (780 assertions)
+    └── Feature/                                       # 27 Feature test classes (150 total tests, 951 assertions)
 ```
 
 ---
@@ -881,7 +907,7 @@ npm run build      # (or 'npm run dev' for development)
 
 | Task / Problem | Command / Solution |
 | :--- | :--- |
-| **Run Automated Tests** | `php artisan test` *(133 tests, 780 assertions)* |
+| **Run Automated Tests** | `php artisan test` *(150 tests, 951 assertions)* |
 | **Clear All Application Caches** | `php artisan optimize:clear` |
 | **Recompile Assets for Production** | `npm run build` |
 | **Fix Broken Resumes or Logos** | `php artisan storage:link` *(Also supported via `/storage/{path}` route)* |
