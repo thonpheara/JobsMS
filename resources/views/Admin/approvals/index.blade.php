@@ -205,17 +205,45 @@
 
                                     <!-- Company -->
                                     <td class="py-4 px-4 text-slate-600">
+                                        @php
+                                            $companyProfileUrl = $postComp
+                                                ? route('admin.companies.index', [
+                                                    'status' => $companyVerified ? 'all' : 'pending',
+                                                    'search' => $postComp->company_name,
+                                                ])
+                                                : null;
+                                        @endphp
                                         <div class="flex items-center gap-2.5">
-                                            @if($postHasLogo)
-                                                <img src="{{ $postLogo }}" alt="{{ $postComp?->company_name }}" class="w-9 h-9 rounded-xl object-cover shrink-0 border border-slate-200 shadow-xs">
+                                            @if($companyProfileUrl)
+                                                <a href="{{ $companyProfileUrl }}" title="View {{ $postComp->company_name }} profile" class="shrink-0">
+                                                    @if($postHasLogo)
+                                                        <img src="{{ $postLogo }}" alt="{{ $postComp?->company_name }}" class="w-9 h-9 rounded-xl object-cover border border-slate-200 shadow-xs hover:opacity-90 transition-opacity">
+                                                    @else
+                                                        <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-xs hover:bg-emerald-100/70 transition-colors">
+                                                            {{ $postInitials }}
+                                                        </div>
+                                                    @endif
+                                                </a>
                                             @else
-                                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-xs shrink-0">
-                                                    {{ $postInitials }}
-                                                </div>
+                                                @if($postHasLogo)
+                                                    <img src="{{ $postLogo }}" alt="{{ $postComp?->company_name }}" class="w-9 h-9 rounded-xl object-cover shrink-0 border border-slate-200 shadow-xs">
+                                                @else
+                                                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-xs shrink-0">
+                                                        {{ $postInitials }}
+                                                    </div>
+                                                @endif
                                             @endif
                                             <div class="min-w-0">
                                                 <div class="flex items-center gap-1.5">
-                                                    <span class="font-bold text-slate-900 truncate">{{ $postComp?->company_name ?? 'Unknown Company' }}</span>
+                                                    @if($companyProfileUrl)
+                                                        <a href="{{ $companyProfileUrl }}"
+                                                           title="View {{ $postComp->company_name }} profile"
+                                                           class="font-bold text-slate-900 hover:text-[#059669] hover:underline transition-colors truncate">
+                                                            {{ $postComp->company_name }}
+                                                        </a>
+                                                    @else
+                                                        <span class="font-bold text-slate-900 truncate">{{ $postComp?->company_name ?? 'Unknown Company' }}</span>
+                                                    @endif
                                                     @if($postComp && !$companyVerified)
                                                         <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-bold whitespace-nowrap">
                                                             Unverified
@@ -370,14 +398,16 @@
                     <!-- Modal Header (Sticky Top) -->
                     <div class="flex items-start justify-between gap-3 px-6 pt-6 pb-4 border-b border-gray-100 shrink-0">
                         <div class="flex items-start gap-3.5 min-w-0">
-                            <template x-if="activePost.company_logo">
-                                <img :src="activePost.company_logo" class="w-12 h-12 rounded-2xl object-cover border border-gray-200 shrink-0 shadow-xs">
-                            </template>
-                            <template x-if="!activePost.company_logo">
-                                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-sm shrink-0">
-                                    <span x-text="activePost.company_initials || 'CO'"></span>
-                                </div>
-                            </template>
+                            <a :href="activePost.company_url || '#'" :class="activePost.company_url ? 'cursor-pointer' : 'pointer-events-none'" class="shrink-0" title="View company profile">
+                                <template x-if="activePost.company_logo">
+                                    <img :src="activePost.company_logo" class="w-12 h-12 rounded-2xl object-cover border border-gray-200 shadow-xs hover:opacity-90 transition-opacity">
+                                </template>
+                                <template x-if="!activePost.company_logo">
+                                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center justify-center font-extrabold text-sm hover:bg-emerald-100/70 transition-colors">
+                                        <span x-text="activePost.company_initials || 'CO'"></span>
+                                    </div>
+                                </template>
+                            </a>
                             <div class="min-w-0">
                                 <h3 class="text-lg font-black text-[#111827] leading-snug" x-text="activePost.title"></h3>
                                 <div class="flex items-center gap-1.5 flex-wrap mt-1.5">
@@ -395,7 +425,7 @@
                                 </div>
                                 <div class="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 mt-1.5">
                                     <template x-if="activePost.company_url">
-                                        <a :href="activePost.company_url" class="font-bold text-gray-800 hover:text-[#059669] transition-colors" x-text="activePost.company_name"></a>
+                                        <a :href="activePost.company_url" title="View company profile" class="font-bold text-gray-800 hover:text-[#059669] hover:underline transition-colors" x-text="activePost.company_name"></a>
                                     </template>
                                     <template x-if="!activePost.company_url">
                                         <strong class="text-gray-800" x-text="activePost.company_name"></strong>

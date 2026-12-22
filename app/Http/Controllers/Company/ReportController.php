@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Company;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\InternshipPost;
+use App\Models\StudentProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -21,37 +22,56 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
+        [$postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
-        $query = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search);
+        $query = $this->buildReportQuery($postIds, $postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search);
 
         // Live filtered KPI stats matching active filters (consistent with Admin Reports & Print Report)
         $totalApplications = (clone $query)->count();
         $totalShortlisted  = (clone $query)->whereIn('status', ['shortlisted', 'interviewed'])->count();
         $totalAccepted     = (clone $query)->where('status', 'accepted')->count();
-        $hireRate          = $totalApplications > 0 ? round(($totalAccepted / $totalApplications) * 100, 1) : 0;
+        $uniqueHired       = (clone $query)->where('status', 'accepted')->distinct('student_profile_id')->count('student_profile_id');
 
-        $applications = (clone $query)->latest('applied_at')->paginate(15)->withQueryString();
+        $denominator = $status === 'all'
+            ? (clone $query)->where('status', '!=', 'withdrawn')->count()
+            : $totalApplications;
+        $hireRate = $denominator > 0 ? round(($totalAccepted / $denominator) * 100, 1) : 0;
+
+        $applications = (clone $query)
+            ->orderByRaw('COALESCE(applied_at, created_at) DESC')
+            ->paginate(15)
+            ->withQueryString();
 
         $stats = [
-            'total_applications' => $totalApplications,
-            'total_shortlisted'  => $totalShortlisted,
-            'total_accepted'     => $totalAccepted,
-            'hire_rate'          => $hireRate,
-            'filtered_count'     => $totalApplications,
+            'total_applications'      => $totalApplications,
+            'total_shortlisted'       => $totalShortlisted,
+            'total_accepted'          => $totalAccepted,
+            'unique_candidates_hired' => $uniqueHired,
+            'hire_rate'               => $hireRate,
+            'filtered_count'          => $totalApplications,
         ];
 
         $companyPosts = InternshipPost::where('company_profile_id', $company?->id)
             ->orderByDesc('created_at')
             ->get(['id', 'title']);
 
+        $majors = StudentProfile::whereHas('applications', fn ($q) => $q->whereIn('internship_post_id', $postIds))
+            ->whereNotNull('major')
+            ->where('major', '!=', '')
+            ->distinct()
+            ->orderBy('major')
+            ->pluck('major');
+
         return view('company.reports.index', compact(
             'company',
             'applications',
             'stats',
             'companyPosts',
+            'majors',
             'postId',
+            'opportunityType',
             'status',
+            'major',
             'dateFrom',
             'dateTo',
             'search'
@@ -66,10 +86,10 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
+        [$postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
-        $applications = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search)
-            ->latest('applied_at')
+        $applications = $this->buildReportQuery($postIds, $postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search)
+            ->orderByRaw('COALESCE(applied_at, created_at) DESC')
             ->get();
 
         $filenameParts = ['company_hiring_report'];
@@ -96,6 +116,7 @@ class ReportController extends Controller
                 'Email',
                 'Phone',
                 'Major',
+                'Cohort Year',
                 'GPA',
                 'Job / Internship Title',
                 'Opportunity Type',
@@ -115,17 +136,18 @@ class ReportController extends Controller
 
                 fputcsv($handle, [
                     $index + 1,
-                    $user?->name ?? 'N/A',
-                    $user?->email ?? 'N/A',
-                    $student?->phone ?? 'N/A',
-                    $student?->major ?? 'N/A',
+                    $this->sanitizeCsvCell($user?->name ?? 'N/A'),
+                    $this->sanitizeCsvCell($user?->email ?? 'N/A'),
+                    $this->formatCsvPhone($student?->phone),
+                    $this->sanitizeCsvCell($student?->major ?? 'N/A'),
+                    $student?->cohort_year ?? 'N/A',
                     $student?->gpa !== null ? number_format((float) $student->gpa, 2) : 'N/A',
-                    $post?->title ?? 'N/A',
-                    $post?->opportunity_type_label ?? 'Internship',
+                    $this->sanitizeCsvCell($post?->title ?? 'N/A'),
+                    $this->sanitizeCsvCell($post?->opportunity_type_label ?? 'Internship'),
                     ucfirst(str_replace('_', ' ', $app->status)),
                     $app->offer_salary !== null ? number_format((float) $app->offer_salary, 2) : '-',
                     $app->offer_start_date ? \Carbon\Carbon::parse($app->offer_start_date)->format('Y-m-d') : '-',
-                    $app->applied_at ? \Carbon\Carbon::parse($app->applied_at)->format('Y-m-d') : 'N/A',
+                    $app->applied_at ? \Carbon\Carbon::parse($app->applied_at)->format('Y-m-d H:i') : ($app->created_at ? $app->created_at->format('Y-m-d H:i') : 'N/A'),
                     $interview?->scheduled_at ? \Carbon\Carbon::parse($interview->scheduled_at)->format('Y-m-d H:i') : '-',
                     $interview ? ucfirst(str_replace('_', ' ', $interview->status)) : '-',
                 ]);
@@ -145,16 +167,20 @@ class ReportController extends Controller
         $company = Auth::user()->companyProfile;
         $postIds = InternshipPost::where('company_profile_id', $company?->id)->pluck('id');
 
-        [$postId, $status, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
+        [$postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search] = $this->extractFilters($request);
 
-        $applications = $this->buildReportQuery($postIds, $postId, $status, $dateFrom, $dateTo, $search)
-            ->latest('applied_at')
+        $applications = $this->buildReportQuery($postIds, $postId, $opportunityType, $status, $major, $dateFrom, $dateTo, $search)
+            ->orderByRaw('COALESCE(applied_at, created_at) DESC')
             ->get();
 
         $totalFiltered = $applications->count();
         $acceptedFiltered = $applications->where('status', 'accepted')->count();
+        $uniqueHiredFiltered = $applications->where('status', 'accepted')->pluck('student_profile_id')->unique()->count();
         $shortlistedFiltered = $applications->whereIn('status', ['shortlisted', 'interviewed'])->count();
-        $hireRate = $totalFiltered > 0 ? round(($acceptedFiltered / $totalFiltered) * 100, 1) : 0;
+        $denominator = $status === 'all'
+            ? $applications->where('status', '!=', 'withdrawn')->count()
+            : $totalFiltered;
+        $hireRate = $denominator > 0 ? round(($acceptedFiltered / $denominator) * 100, 1) : 0;
 
         $selectedPostTitle = $postId !== 'all'
             ? (InternshipPost::where('company_profile_id', $company?->id)->find($postId)?->title ?? 'Selected Listing')
@@ -165,10 +191,13 @@ class ReportController extends Controller
             'applications',
             'totalFiltered',
             'acceptedFiltered',
+            'uniqueHiredFiltered',
             'shortlistedFiltered',
             'hireRate',
             'selectedPostTitle',
+            'opportunityType',
             'status',
+            'major',
             'dateFrom',
             'dateTo',
             'search'
@@ -182,7 +211,9 @@ class ReportController extends Controller
     {
         return [
             (string) ($request->input('post_id') ?: 'all'),
+            (string) ($request->input('opportunity_type') ?: 'all'),
             (string) ($request->input('status') ?: 'all'),
+            (string) ($request->input('major') ?: 'all'),
             trim((string) ($request->input('date_from') ?? '')),
             trim((string) ($request->input('date_to') ?? '')),
             trim((string) ($request->input('search') ?? '')),
@@ -192,13 +223,15 @@ class ReportController extends Controller
     /**
      * Build filtered query scoped to the authenticated company's postings.
      */
-    private function buildReportQuery($postIds, ?string $postId, ?string $status, ?string $dateFrom, ?string $dateTo, ?string $search)
+    private function buildReportQuery($postIds, ?string $postId, ?string $opportunityType, ?string $status, ?string $major, ?string $dateFrom, ?string $dateTo, ?string $search)
     {
-        $postId   = (string) ($postId ?: 'all');
-        $status   = (string) ($status ?: 'all');
-        $dateFrom = trim((string) ($dateFrom ?? ''));
-        $dateTo   = trim((string) ($dateTo ?? ''));
-        $search   = trim((string) ($search ?? ''));
+        $postId          = (string) ($postId ?: 'all');
+        $opportunityType = (string) ($opportunityType ?: 'all');
+        $status          = (string) ($status ?: 'all');
+        $major           = (string) ($major ?: 'all');
+        $dateFrom        = trim((string) ($dateFrom ?? ''));
+        $dateTo          = trim((string) ($dateTo ?? ''));
+        $search          = trim((string) ($search ?? ''));
 
         $query = Application::with(['studentProfile.user', 'internshipPost', 'interview'])
             ->whereIn('internship_post_id', $postIds);
@@ -207,16 +240,26 @@ class ReportController extends Controller
             $query->where('internship_post_id', $postId);
         }
 
+        if ($opportunityType === 'job') {
+            $query->whereHas('internshipPost', fn ($q) => $q->where('opportunity_type', '!=', 'internship'));
+        } elseif ($opportunityType !== 'all' && $opportunityType !== '') {
+            $query->whereHas('internshipPost', fn ($q) => $q->where('opportunity_type', $opportunityType));
+        }
+
         if ($status !== 'all' && $status !== '') {
             $query->where('status', $status);
         }
 
-        if ($dateFrom !== '') {
-            $query->whereDate('applied_at', '>=', $dateFrom);
+        if ($major !== 'all' && $major !== '') {
+            $query->whereHas('studentProfile', fn ($q) => $q->where('major', $major));
         }
 
-        if ($dateTo !== '') {
-            $query->whereDate('applied_at', '<=', $dateTo);
+        if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereRaw('DATE(COALESCE(applied_at, created_at)) >= ?', [$dateFrom]);
+        }
+
+        if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereRaw('DATE(COALESCE(applied_at, created_at)) <= ?', [$dateTo]);
         }
 
         if ($search !== '') {
@@ -231,5 +274,39 @@ class ReportController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Prevent CSV/Excel formula injection on user-supplied text values.
+     */
+    protected function sanitizeCsvCell(?string $value): string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return 'N/A';
+        }
+
+        if (preg_match('/^[=+\-@]/', $value) === 1) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Format phone numbers safely so Excel preserves leading zeros without formula risk.
+     */
+    protected function formatCsvPhone(?string $phone): string
+    {
+        $phone = trim((string) $phone);
+        if ($phone === '') {
+            return 'N/A';
+        }
+
+        if (preg_match('/^[0-9\s\-\(\)\+]+$/', $phone) === 1) {
+            return '="' . $phone . '"';
+        }
+
+        return $this->sanitizeCsvCell($phone);
     }
 }

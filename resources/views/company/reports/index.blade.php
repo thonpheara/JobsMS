@@ -1,11 +1,13 @@
 <x-layout>
     @php
         $queryParams = array_filter([
-            'post_id'   => $postId !== 'all' ? $postId : null,
-            'status'    => $status !== 'all' ? $status : null,
-            'date_from' => $dateFrom ?: null,
-            'date_to'   => $dateTo ?: null,
-            'search'    => $search ?: null,
+            'post_id'          => $postId !== 'all' ? $postId : null,
+            'opportunity_type' => $opportunityType !== 'all' ? $opportunityType : null,
+            'status'           => $status !== 'all' ? $status : null,
+            'major'            => $major !== 'all' ? $major : null,
+            'date_from'        => $dateFrom ?: null,
+            'date_to'          => $dateTo ?: null,
+            'search'           => $search ?: null,
         ]);
 
         $statusOptions = [
@@ -100,7 +102,9 @@
                     </div>
                 </div>
                 <h3 class="text-2xl font-black text-[#059669] mt-3">{{ number_format($stats['total_accepted']) }}</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Confirmed hires</p>
+                <p class="text-[11px] text-emerald-700/80 font-medium mt-0.5">
+                    {{ number_format($stats['unique_candidates_hired']) }} unique {{ Str::plural('candidate', $stats['unique_candidates_hired']) }}
+                </p>
             </a>
 
             <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
@@ -111,7 +115,9 @@
                     </div>
                 </div>
                 <h3 class="text-2xl font-black text-slate-900 mt-3">{{ $stats['hire_rate'] }}%</h3>
-                <p class="text-[11px] text-slate-500 mt-0.5">Accepted / Matching total</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    {{ $status === 'all' ? 'Excl. withdrawn' : 'Filtered status' }}
+                </p>
             </div>
         </div>
 
@@ -120,7 +126,7 @@
             <!-- Integrated Filter & Search Toolbar -->
             <div class="p-4 sm:px-6 border-b border-gray-100 rounded-t-3xl">
                 <form action="{{ route('company.reports.index') }}" method="GET"
-                      class="flex flex-wrap items-center gap-2.5"
+                      class="space-y-2.5"
                       x-data="{
                           postOpen: false,
                           postId: @js((string) $postId),
@@ -135,6 +141,9 @@
                               this.$nextTick(() => this.$el.closest('form').submit());
                           }
                       }">
+
+                    <!-- Row 1: All Filter Dropdowns & Date Range -->
+                    <div class="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
 
                     <!-- 1. Job Listing Filter Dropdown -->
                     <div class="relative" @click.outside="postOpen = false">
@@ -169,6 +178,33 @@
                             @endforeach
                         </div>
                     </div>
+
+                    <!-- 1b. Opportunity Type Filter -->
+                    <x-filter-select
+                        name="opportunity_type"
+                        :value="$opportunityType"
+                        auto-submit
+                        compact
+                        :options="[
+                            ['value' => 'all', 'label' => 'All Types', 'icon' => 'fa-solid fa-layer-group'],
+                            ['value' => 'internship', 'label' => 'Internships', 'icon' => 'fa-solid fa-graduation-cap'],
+                            ['value' => 'job', 'label' => 'Career Jobs (All)', 'icon' => 'fa-solid fa-briefcase'],
+                            ['value' => 'full_time', 'label' => 'Full-Time', 'icon' => 'fa-solid fa-clock'],
+                            ['value' => 'part_time', 'label' => 'Part-Time', 'icon' => 'fa-regular fa-clock'],
+                            ['value' => 'contract', 'label' => 'Contract', 'icon' => 'fa-solid fa-file-signature'],
+                        ]"
+                    />
+
+                    <!-- 1c. Major Filter -->
+                    @if($majors->isNotEmpty())
+                        @php
+                            $majorOptions = array_merge(
+                                [['value' => 'all', 'label' => 'All Majors', 'icon' => 'fa-solid fa-graduation-cap']],
+                                $majors->map(fn ($m) => ['value' => $m, 'label' => $m])->toArray()
+                            );
+                        @endphp
+                        <x-filter-select name="major" :value="$major" auto-submit compact :options="$majorOptions" />
+                    @endif
 
                     <!-- 2. Status Filter Dropdown -->
                     <div class="relative" @click.outside="statusOpen = false">
@@ -252,34 +288,37 @@
                             </div>
                         </div>
                     @endforeach
+                    </div>
 
-                    <!-- 5. Sleek Integrated Search Input -->
-                    <div class="relative flex-1 min-w-[200px] flex items-center">
-                        <span class="absolute left-3 text-slate-400 pointer-events-none">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                        </span>
-                        <input type="text"
-                               id="report_search"
-                               name="search"
-                               value="{{ $search }}"
-                               placeholder="Search candidate, major, job..."
-                               class="w-full h-9 pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} text-xs bg-slate-50/80 border border-slate-200/80 rounded-xl focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-hidden text-slate-800 placeholder-slate-400 transition-all">
-                        @if (!empty($search))
-                            <a href="{{ route('company.reports.index', array_filter(['post_id' => $postId !== 'all' ? $postId : null, 'status' => $status !== 'all' ? $status : null, 'date_from' => $dateFrom ?: null, 'date_to' => $dateTo ?: null])) }}"
-                               title="Clear search"
-                               class="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
-                                <i class="fa-solid fa-xmark text-[10px]"></i>
+                    <!-- Row 2: Search Input & Reset Button -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="relative flex-1 flex items-center">
+                            <span class="absolute left-3 text-slate-400 pointer-events-none">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text"
+                                   id="report_search"
+                                   name="search"
+                                   value="{{ $search }}"
+                                   placeholder="Search candidate, major, job..."
+                                   class="w-full h-9 pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} text-xs bg-slate-50/80 border border-slate-200/80 rounded-xl focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-hidden text-slate-800 placeholder-slate-400 transition-all">
+                            @if (!empty($search))
+                                <a href="{{ route('company.reports.index', request()->except('search', 'page')) }}"
+                                   title="Clear search"
+                                   class="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-xmark text-[10px]"></i>
+                                </a>
+                            @endif
+                        </div>
+
+                        @if ($hasActiveFilters)
+                            <a href="{{ route('company.reports.index') }}"
+                               class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0">
+                                <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                                <span>Reset</span>
                             </a>
                         @endif
                     </div>
-
-                    @if ($hasActiveFilters)
-                        <a href="{{ route('company.reports.index') }}"
-                           class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
-                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
-                            <span>Reset</span>
-                        </a>
-                    @endif
                 </form>
             </div>
 

@@ -25,6 +25,7 @@ class User extends Authenticatable
     protected $appends = [
         'avatar_url',
         'has_avatar',
+        'has_password',
         'initials',
         'display_name',
         'role_label',
@@ -38,7 +39,9 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'email_verified_at',
         'password',
+        'google_id',
         'role',
         'status',
         'avatar_path',
@@ -65,6 +68,22 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Determine whether the user has a local password configured.
+     */
+    public function hasPassword(): bool
+    {
+        return filled($this->password);
+    }
+
+    /**
+     * Appendable boolean attribute for API responses.
+     */
+    public function getHasPasswordAttribute(): bool
+    {
+        return $this->hasPassword();
     }
 
 

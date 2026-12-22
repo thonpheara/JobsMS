@@ -391,9 +391,21 @@
             <div>
                 <strong>Scope / Filter:</strong>
                 Status: {{ $status === 'all' ? 'All' : ucfirst(str_replace('_', ' ', $status)) }}
+                @if(($opportunityType ?? 'all') !== 'all')
+                    • Type: {{ ucfirst(str_replace('_', ' ', $opportunityType)) }}
+                @endif
                 • Company: {{ $selectedCompanyName ?? 'All Companies' }}
                 • Dept: {{ $department === 'all' ? 'All' : $department }}
+                @if(($major ?? 'all') !== 'all')
+                    • Major: {{ $major }}
+                @endif
+                @if(($cohort ?? 'all') !== 'all')
+                    • Cohort: {{ $cohort }}
+                @endif
                 • Year: {{ $year === 'all' ? 'All Years' : $year }}
+                @if(!empty($dateFrom) || !empty($dateTo))
+                    • Range: {{ $dateFrom ?: 'Start' }} to {{ $dateTo ?: 'Now' }}
+                @endif
                 @if(!empty($search))
                     • Search: "{{ $search }}"
                 @endif
@@ -412,6 +424,7 @@
             <div class="stat-box">
                 <div class="stat-label">Confirmed Placements (Accepted)</div>
                 <div class="stat-value" style="color: #047857;">{{ number_format($totalAccepted) }}</div>
+                <div style="font-size: 10px; color: #64748b; margin-top: 2px;">{{ number_format($uniqueStudentsPlaced ?? 0) }} unique {{ \Illuminate\Support\Str::plural('student', $uniqueStudentsPlaced ?? 0) }}</div>
             </div>
             <div class="stat-box">
                 <div class="stat-label">Placement Success Rate</div>

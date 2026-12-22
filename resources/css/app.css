@@ -46,3 +46,13 @@ i[class*="fa-"] {
 .toast-card:hover .animate-toast-progress {
   animation-play-state: paused;
 }
+
+/* Hide scrollbars globally while preserving mouse/trackpad scroll functionality */
+* {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}

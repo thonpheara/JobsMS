@@ -9,7 +9,7 @@
 [![Alpine.js](https://img.shields.io/badge/Alpine.js-3.x-8BC0D0?style=for-the-badge&logo=alpinedotjs&logoColor=white)](https://alpinejs.dev)
 [![Vite](https://img.shields.io/badge/Vite-7.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev)
 [![MySQL](https://img.shields.io/badge/MySQL-8.x-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com)
-[![Tests](https://img.shields.io/badge/Tests-150%20Passed%20(951%20assertions)-success?style=for-the-badge&logo=checkmarx&logoColor=white)](https://github.com/thonpheara/InternshipMS)
+[![Tests](https://img.shields.io/badge/Tests-170%20Passed%20(1088%20assertions)-success?style=for-the-badge&logo=checkmarx&logoColor=white)](https://github.com/thonpheara/InternshipMS)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 **JobMS (Job & Internship Management System)** is an enterprise-grade full-stack platform and REST API backend built with **Laravel 12**, **Laravel Sanctum**, **Laravel Reverb WebSockets**, **Tailwind CSS v4**, **Alpine.js**, **Chart.js**, and **Vite 7**. It provides a unified ecosystem bridging university students, employer companies, and university administrators to streamline job & internship discovery, candidate applications, corporate verification, job vacancy moderation, interview scheduling, real-time bidirectional messaging, instant in-app alerts, SMTP password recovery, hiring & placement reporting, and institutional analytics.
@@ -219,12 +219,13 @@ All API endpoints return a predictable, strongly-typed JSON envelope:
 | HTTP Method | Route Endpoint | Middleware / Auth | Description |
 | :--- | :--- | :--- | :--- |
 | **`POST`** | `/api/auth/login` | Public | Authenticate student or company & issue Sanctum Bearer token |
+| **`POST`** | `/api/auth/google` | Public | Authenticate or register student/company via Google ID token (Credential Manager) |
 | **`POST`** | `/api/auth/register` | Public | Self-service registration for students or companies |
 | **`POST`** | `/api/auth/forgot-password` | Public | Send password reset email link via configured SMTP mailer |
 | **`POST`** | `/api/auth/reset-password` | Public | Reset password with token and revoke existing access tokens |
 | **`GET`** | `/api/auth/me` | `auth:sanctum` | Retrieve authenticated user profile, role, avatar, and metadata |
 | **`POST`** | `/api/auth/logout` | `auth:sanctum` | Invalidate and revoke current access token |
-| **`PUT`** | `/api/auth/password` | `auth:sanctum` | Change user password with current password verification |
+| **`PUT`** | `/api/auth/password` | `auth:sanctum` | Set initial password (for Google-only accounts) or change password |
 | **`POST`** | `/api/auth/avatar` | `auth:sanctum` | Upload and set profile avatar image |
 | **`DELETE`**| `/api/auth/avatar` | `auth:sanctum` | Remove user profile avatar image |
 | **`GET`** | `/api/student/dashboard` | `role:student` | Student KPI stats, recent applications, & smart recommendations |
@@ -595,7 +596,37 @@ cd InternshipMS
    DB_DUMP_SKIP_SSL=true
    BACKUP_ARCHIVE_PASSWORD=
    BACKUP_NOTIFICATION_EMAIL=
+
+   # Google OAuth 2.0 (Web Socialite + Android Credential Manager ID Token Verification)
+   GOOGLE_CLIENT_ID=your-google-web-client-id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your-google-web-client-secret
+   GOOGLE_REDIRECT_URI="${APP_URL}/auth/google/callback"
    ```
+
+---
+
+### Step 4b: Google OAuth 2.0 Setup (Web + Android)
+
+JobMS supports **Continue with Google** for **`student`** and **`company`** accounts (`admin` accounts are blocked from Google Sign-In for security):
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and select or create your project (e.g., `JobMS`).
+2. Configure **Google Auth Platform -> Branding & Audience**:
+   - Choose **External** user type.
+   - If your app remains in **Testing** publishing status, add test Gmail accounts under **Audience -> Test users**.
+3. Create a **Web application** OAuth 2.0 Client (`Clients -> Create client -> Web application`):
+   - Add Authorized JavaScript origins: `http://127.0.0.1:8000` and `http://localhost:8000`
+   - Add Authorized redirect URIs:
+     - `http://127.0.0.1:8000/auth/google/callback`
+     - `http://localhost:8000/auth/google/callback`
+   - Copy the **Client ID** and **Client Secret** into `.env` (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`).
+4. For the **Android App (`JobsMS`)**, create an **Android** OAuth 2.0 Client in the **same** Google Cloud project:
+   - **Package name:** `com.example.internshipms`
+   - **SHA-1 certificate fingerprint:** Get your debug SHA-1 via:
+     ```bash
+     keytool -list -v -keystore "%USERPROFILE%\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+     ```
+   - Android uses **Jetpack Credential Manager** with your **Web Client ID** as `serverClientId`, and Laravel verifies the resulting Google ID token via `GoogleIdTokenVerifier` (`POST /api/auth/google`).
+5. **Windows WAMP/XAMPP SSL Note:** Laravel Socialite and `GoogleIdTokenVerifier` automatically resolve Mozilla's `cacert.pem` via `composer/ca-bundle`, preventing `cURL error 60` even when `curl.cainfo` is unset in `php.ini`.
 
 ---
 
@@ -740,6 +771,8 @@ php artisan test
 ### Test Suite Summary:
 - **`AuthFlowTest` (7 tests):** Web login, registration, inactive account blocking, forgot-password link dispatch, password reset token flow, and logout.
 - **`AuthApiFlowTest` (3 tests):** Mobile API forgot-password, reset-password with token revocation, and validation error handling.
+- **`GoogleAuthWebTest` (13 tests):** Web Google OAuth redirect, CA bundle SSL configuration, Student/Company sign-in, admin & suspended account guards, Google ID mismatch rejection, instant Student sign-up, role/company completion flow (`auth.google.complete`), passwordless profile password setup, and unlinking `google_id` on company email change.
+- **`GoogleAuthApiTest` (7 tests):** Mobile API `POST /api/auth/google` ID token verification (`aud`, `iss`, `email_verified`, `exp`), existing Student/Company sign-in, `needs_registration` prompt flow, Student & Company registration with admin notification, role/status blocks, and setting an initial password for Google-only accounts via `PUT /api/auth/password`.
 - **`AdminBackupTest` (5 tests):** Admin-only RBAC guards, backup console & archive listing, download & safe delete, password-confirmed scoped restore, and Zip-Slip path traversal protection.
 - **`OfferAcceptanceWorkflowTest` (3 tests):** Sending job offers with salary/start/expiry details, student accept/decline on Web & API, automatic vacancy closing when slots fill, and offer workflow authorization guards.
 - **`StudentDashboardUpdatesTest` (2 tests):** Filtering past/terminal interviews, 2-card upcoming interview cap, dashboard Reschedule modal, application-level reschedule fallback without an existing interview row, KPI counts, and student dashboard data accuracy.
@@ -766,7 +799,7 @@ php artisan test
 - **`CompanyPortalUpdatesTest` (11 tests):** Dedicated Interview Management (`/company/interviews`) filtering & lifecycle (schedule, reschedule, complete/cancel, 403 cross-company guard), 1-click job close/reopen (`toggle-close`), real company verification status & active listing counts, candidate profile view (`/company/students/{student}` & `/api/company/students/{id}`), live-filtered company hiring reports with `Offer Sent`/`Declined` statuses (Web, CSV, Print & API), and company cover banner upload (Web & API).
 - **`ExampleTest` (1 test):** Application baseline and unit integrity.
 
-**Result:** `150 passed (951 assertions)` (100% green suite across all 27 Feature test classes)
+**Result:** `170 passed (1088 assertions)` (100% green suite across all 29 Feature test classes)
 
 ---
 

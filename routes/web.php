@@ -47,6 +47,10 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+Route::get('/auth/google/redirect', [AuthController::class, 'redirectToGoogle'])->name('auth.google.redirect');
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+Route::get('/auth/google/complete', [AuthController::class, 'showGoogleComplete'])->name('auth.google.complete');
+Route::post('/auth/google/complete', [AuthController::class, 'completeGoogleRegistration'])->name('auth.google.complete.submit');
 Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
 Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
 Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
@@ -166,6 +170,16 @@ Route::prefix('admin')->as('admin.')->middleware(['auth', 'role:admin'])->group(
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export-csv', [ReportController::class, 'exportCsv'])->name('reports.exportCsv');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
+
+    // Job Posts Reports
+    Route::get('/reports/jobs', [ReportController::class, 'jobs'])->name('reports.jobs');
+    Route::get('/reports/jobs/export-csv', [ReportController::class, 'exportJobsCsv'])->name('reports.jobs.exportCsv');
+    Route::get('/reports/jobs/print', [ReportController::class, 'printJobs'])->name('reports.jobs.print');
+
+    // Users Reports
+    Route::get('/reports/users', [ReportController::class, 'users'])->name('reports.users');
+    Route::get('/reports/users/export-csv', [ReportController::class, 'exportUsersCsv'])->name('reports.users.exportCsv');
+    Route::get('/reports/users/print', [ReportController::class, 'printUsers'])->name('reports.users.print');
 
     // System Backups & Recovery
     Route::get('/backups', [BackupController::class, 'index'])->name('backups.index');

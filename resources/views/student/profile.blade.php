@@ -97,45 +97,50 @@
         </div>
 
         <!-- Sub-navigation Tabs Bar -->
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 overflow-x-auto text-xs gap-4">
-            <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center justify-between pb-1 overflow-x-auto text-xs gap-4">
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60 shrink-0">
                 <!-- All Settings Tab -->
-                <button @click="tab = 'all'"
-                        :class="tab === 'all' ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium border-transparent'"
-                        class="px-3.5 py-1.5 rounded-lg border flex items-center gap-2 transition-colors cursor-pointer">
-                    <i class="fa-solid fa-grip w-3.5 h-3.5"></i>
+                <button type="button"
+                        @click="tab = 'all'"
+                        :class="tab === 'all' ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-grip text-[11px]"></i>
                     <span>All Details</span>
                 </button>
 
                 <!-- Academic Tab -->
-                <button @click="tab = 'academic'"
-                        :class="tab === 'academic' ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium border-transparent'"
-                        class="px-3.5 py-1.5 rounded-lg border flex items-center gap-2 transition-colors cursor-pointer">
-                    <i class="fa-solid fa-graduation-cap w-3.5 h-3.5"></i>
+                <button type="button"
+                        @click="tab = 'academic'"
+                        :class="tab === 'academic' ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-graduation-cap text-[11px]"></i>
                     <span>Academic Credentials</span>
                 </button>
 
                 <!-- Personal Info Tab -->
-                <button @click="tab = 'personal'"
-                        :class="tab === 'personal' ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium border-transparent'"
-                        class="px-3.5 py-1.5 rounded-lg border flex items-center gap-2 transition-colors cursor-pointer">
-                    <i class="fa-solid fa-user w-3.5 h-3.5"></i>
+                <button type="button"
+                        @click="tab = 'personal'"
+                        :class="tab === 'personal' ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-user text-[11px]"></i>
                     <span>Personal &amp; Skills</span>
                 </button>
 
                 <!-- Resume Tab -->
-                <button @click="tab = 'resume'"
-                        :class="tab === 'resume' ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium border-transparent'"
-                        class="px-3.5 py-1.5 rounded-lg border flex items-center gap-2 transition-colors cursor-pointer">
-                    <i class="fa-solid fa-file-lines w-3.5 h-3.5"></i>
+                <button type="button"
+                        @click="tab = 'resume'"
+                        :class="tab === 'resume' ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-file-lines text-[11px]"></i>
                     <span>Official Resume</span>
                 </button>
 
                 <!-- Security & Password Tab -->
-                <button @click="tab = 'security'"
-                        :class="tab === 'security' ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium border-transparent'"
-                        class="px-3.5 py-1.5 rounded-lg border flex items-center gap-2 transition-colors cursor-pointer">
-                    <i class="fa-solid fa-shield-halved w-3.5 h-3.5"></i>
+                <button type="button"
+                        @click="tab = 'security'"
+                        :class="tab === 'security' ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/80' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved text-[11px]"></i>
                     <span>Security &amp; Password</span>
                 </button>
             </div>
@@ -175,8 +180,8 @@
         <!-- Main Content Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-            <!-- Left Column: Profile Summary & Completeness (4 Cols - Sticky on scroll) -->
-            <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-6 lg:self-start">
+            <!-- Left Column: Profile Summary & Completeness (4 Cols - Sticky below topbar) -->
+            <div class="lg:col-span-4 space-y-5 lg:sticky lg:top-22 lg:self-start">
 
                 <!-- Profile Summary Card -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col items-center text-center space-y-4">
@@ -767,9 +772,13 @@
                             <i class="fa-solid fa-shield-halved w-5 h-5"></i>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-slate-900">Change Account Password</h3>
+                            <h3 class="text-base font-bold text-slate-900">
+                                {{ $user->hasPassword() ? 'Change Account Password' : 'Set Account Password' }}
+                            </h3>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                Ensure your student account remains protected by updating your password regularly.
+                                {{ $user->hasPassword()
+                                    ? 'Ensure your student account remains protected by updating your password regularly.'
+                                    : 'Your account uses Google Sign-In. Set a password below if you also want to sign in with your email.' }}
                             </p>
                         </div>
                     </div>
@@ -779,6 +788,7 @@
                         @method('PUT')
 
                         <div class="grid grid-cols-1 gap-4">
+                            @if($user->hasPassword())
                             <!-- Current Password -->
                             <div>
                                 <label for="student_current_password" class="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -804,6 +814,7 @@
                                     <p class="text-[11px] text-rose-600 font-medium mt-1">{{ $message }}</p>
                                 @enderror
                             </div>
+                            @endif
 
                             <!-- New Password + Strength Meter -->
                             <div>

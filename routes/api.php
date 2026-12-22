@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 // Public Authentication Endpoints
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthApiController::class, 'login'])->name('api.auth.login');
+    Route::post('/google', [AuthApiController::class, 'googleLogin'])->name('api.auth.google');
     Route::post('/register', [AuthApiController::class, 'register'])->name('api.auth.register');
     Route::post('/forgot-password', [AuthApiController::class, 'forgotPassword'])->name('api.auth.forgot_password');
     Route::post('/reset-password', [AuthApiController::class, 'resetPassword'])->name('api.auth.reset_password');

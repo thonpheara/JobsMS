@@ -120,20 +120,51 @@ class InternshipBrowseController extends Controller
         }
 
         // ── 11. Sort ───────────────────────────────────────────────────────
-        $sort = $request->input('sort', 'newest');   // newest | deadline | stipend / salary_high | salary_low
+        $sort = $request->input('sort', 'recommended');   // recommended | newest | deadline | stipend / salary_high | salary_low
 
         match ($sort) {
             'deadline'    => $baseQuery->orderBy('deadline', 'asc'),
             'stipend',
             'salary_high' => $baseQuery->orderByRaw('COALESCE(salary_max, stipend, 0) DESC')->orderBy('created_at', 'desc'),
             'salary_low'  => $baseQuery->orderByRaw('COALESCE(stipend, salary_max, 0) ASC')->orderBy('created_at', 'desc'),
-            default       => $baseQuery->latest(),           // newest
+            default       => $baseQuery->latest(),           // newest / recommended tie-breaker
         };
 
         $posts = $baseQuery->get();
 
-        // ── 12. Bookmarks & Metrics ────────────────────────────────────────
+        // ── 12. Smart Profile Recommendations & Bookmarks ──────────────────
         $student = Auth::user()->studentProfile;
+        $hasProfilePreferences = $student ? $student->hasProfilePreferences() : false;
+
+        if ($hasProfilePreferences) {
+            $posts = $posts->map(function ($post) use ($student) {
+                $match = $student->evaluateJobMatch($post);
+                $post->match_score     = $match['score'];
+                $post->matched_skills  = $match['matched_skills'];
+                $post->is_major_match  = $match['is_major_match'];
+                $post->has_smart_match = $match['has_smart_match'];
+                return $post;
+            });
+
+            if ($sort === 'recommended') {
+                $posts = $posts->sort(function ($a, $b) {
+                    if ($a->match_score !== $b->match_score) {
+                        return $b->match_score <=> $a->match_score;
+                    }
+                    return $b->created_at <=> $a->created_at;
+                })->values();
+            }
+        } else {
+            $posts->each(function ($post) {
+                $post->match_score     = 0;
+                $post->matched_skills  = [];
+                $post->is_major_match  = false;
+                $post->has_smart_match = false;
+            });
+        }
+
+        $recommendedCount = $posts->where('has_smart_match', true)->count();
+
         $bookmarkedPostIds = $student
             ? $student->bookmarks()->pluck('internship_post_id')->toArray()
             : [];
@@ -148,7 +179,14 @@ class InternshipBrowseController extends Controller
             'part_time'   => (clone $activeBase)->where('opportunity_type', 'part_time')->count(),
         ];
 
-        return view('student.posts.index', compact('posts', 'bookmarkedPostIds', 'counts'));
+        return view('student.posts.index', compact(
+            'posts',
+            'bookmarkedPostIds',
+            'counts',
+            'hasProfilePreferences',
+            'recommendedCount',
+            'student'
+        ));
     }
 
     /**

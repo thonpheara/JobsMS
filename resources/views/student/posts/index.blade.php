@@ -13,7 +13,7 @@
     $fDeadline        = request('deadline', 'open');
     $fDatePosted      = request('date_posted', '');
     $fVerifiedOnly    = request()->boolean('verified_only');
-    $fSort            = request('sort', 'newest');
+    $fSort            = request('sort', 'recommended');
 
     /* Active filter count (excluding sort, default deadline, and default oppType=all) */
     $activeCount = collect([
@@ -292,6 +292,7 @@
                         name="sort"
                         :value="$fSort === 'stipend' ? 'salary_high' : $fSort"
                         :options="[
+                            ['value' => 'recommended', 'label' => 'Recommended for You', 'icon' => 'fa-solid fa-wand-magic-sparkles'],
                             ['value' => 'newest', 'label' => 'Newest First', 'icon' => 'fa-regular fa-clock'],
                             ['value' => 'deadline', 'label' => 'Closing Soonest', 'icon' => 'fa-solid fa-hourglass-half'],
                             ['value' => 'salary_high', 'label' => 'Highest Salary / Stipend', 'icon' => 'fa-solid fa-arrow-trend-up'],
@@ -320,7 +321,7 @@
                 </div>
 
                 <div class="flex items-center justify-end gap-2.5">
-                    @if($activeCount > 0 || $fSort !== 'newest' || $fDeadline !== 'open' || $fOppType !== 'all')
+                    @if($activeCount > 0 || $fSort !== 'recommended' || $fDeadline !== 'open' || $fOppType !== 'all')
                         <a href="{{ route('student.posts.index') }}"
                            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors">
                             <i class="fa-solid fa-rotate-left text-[11px]"></i>
@@ -341,7 +342,7 @@
     {{-- ═══════════════════════════════════════════════════════════
          ACTIVE FILTER CHIPS
     ════════════════════════════════════════════════════════════ --}}
-    @if($activeCount > 0 || $fSort !== 'newest' || $fDeadline !== 'open')
+    @if($activeCount > 0 || $fSort !== 'recommended' || $fDeadline !== 'open')
         <div class="flex flex-wrap items-center gap-2 -mt-2">
             <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Filters:</span>
 
@@ -434,6 +435,42 @@
     @endif
 
     {{-- ═══════════════════════════════════════════════════════════
+         SMART RECOMMENDATION BANNER
+    ════════════════════════════════════════════════════════════ --}}
+    @if($hasProfilePreferences && $recommendedCount > 0 && $fSort === 'recommended')
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-xs">
+            <div class="flex items-center gap-2 text-emerald-900">
+                <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                </span>
+                <span>
+                    <strong class="font-bold">Smart Match Active:</strong>
+                    Showing <strong>{{ $recommendedCount }}</strong> {{ Str::plural('opportunity', $recommendedCount) }} matched to your profile
+                    @if(!empty($student?->major))
+                        (<span class="font-semibold text-emerald-800">{{ $student->major }}</span>)
+                    @endif
+                    at the top.
+                </span>
+            </div>
+            <a href="{{ route('student.profile') }}"
+               class="font-bold text-emerald-700 hover:text-emerald-900 hover:underline shrink-0">
+                Update Skills & Profile →
+            </a>
+        </div>
+    @elseif(!$hasProfilePreferences)
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                <span>Add your <strong>Skills</strong> or <strong>Major</strong> in your profile to automatically see matching jobs at the top.</span>
+            </div>
+            <a href="{{ route('student.profile') }}"
+               class="font-bold text-emerald-700 hover:text-emerald-900 hover:underline shrink-0">
+                Complete Profile →
+            </a>
+        </div>
+    @endif
+
+    {{-- ═══════════════════════════════════════════════════════════
          POST CARDS GRID
     ════════════════════════════════════════════════════════════ --}}
     @if ($posts->isNotEmpty())
@@ -446,7 +483,7 @@
                     $isVerified   = $post->companyProfile?->isVerified();
                 @endphp
 
-                <div class="relative p-6 rounded-3xl bg-white border shadow-xs hover:shadow-md transition-all flex flex-col justify-between group {{ $closingSoon ? 'border-amber-200 hover:border-amber-400/60' : 'border-slate-200/80 hover:border-emerald-300/50' }}"
+                <div class="relative p-6 rounded-3xl bg-white border shadow-xs hover:shadow-md transition-all flex flex-col justify-between group {{ $closingSoon ? 'border-amber-200 hover:border-amber-400/60' : ($post->has_smart_match ? 'border-emerald-200/90 hover:border-emerald-400/70' : 'border-slate-200/80 hover:border-emerald-300/50') }}"
                      x-data="{
                          bookmarked: {{ $initBooked ? 'true' : 'false' }},
                          loading: false,
@@ -550,6 +587,12 @@
 
                         {{-- Category & Experience Chips --}}
                         <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            @if($post->has_smart_match)
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-[9px]"></i>
+                                    Recommended
+                                </span>
+                            @endif
                             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold border border-slate-200/80">
                                 {{ $post->category ?? 'General IT' }}
                             </span>
@@ -558,6 +601,11 @@
                                     {{ $post->experience_level_label }}
                                 </span>
                             @endif
+                            @foreach($post->matched_skills ?? [] as $matchedSkill)
+                                <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 font-semibold border border-teal-200/80">
+                                    ✓ {{ $matchedSkill }}
+                                </span>
+                            @endforeach
                         </div>
 
                         {{-- Job Description Snippet --}}

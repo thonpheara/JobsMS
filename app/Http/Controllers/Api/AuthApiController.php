@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\CompanyProfile;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\GoogleIdTokenVerifier;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,16 @@ class AuthApiController extends BaseApiController
 
         $user = User::where('email', $request->email)->first();
 
+        if ($user && ! $user->hasPassword()) {
+            RateLimiter::hit($throttleKey, 60);
+
+            return $this->sendError(
+                'This account uses Google Sign-In. Please tap "Continue with Google" or reset your password.',
+                [],
+                401
+            );
+        }
+
         if (!$user || !Hash::check($request->password, $user->password)) {
             RateLimiter::hit($throttleKey, 60);
 
@@ -59,21 +70,118 @@ class AuthApiController extends BaseApiController
             return $this->sendError('Your account is currently inactive or pending approval. Please contact administration.', [], 403);
         }
 
-        $deviceName = $request->device_name ?: 'Android Device';
-        $token = $user->createToken($deviceName)->plainTextToken;
+        return $this->issueTokenResponse($user, $request->device_name, 'Logged in successfully.');
+    }
 
-        // Load profile based on role
-        if ($user->isStudent()) {
-            $user->load('studentProfile');
-        } elseif ($user->isCompany()) {
-            $user->load('companyProfile');
+    /**
+     * Authenticate or register a student/company user from Android using a Google ID token.
+     */
+    public function googleLogin(Request $request, GoogleIdTokenVerifier $verifier): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'id_token'          => ['required', 'string'],
+            'role'              => ['nullable', 'in:student,company'],
+            'name'              => ['nullable', 'string', 'max:255'],
+            'contact_person'    => ['nullable', 'string', 'max:255'],
+            'device_name'       => ['nullable', 'string', 'max:100'],
+            'phone'             => ['nullable', 'string', 'max:50'],
+            'company_name'      => ['nullable', 'string', 'max:255'],
+            'industry'          => ['nullable', 'string', 'max:255'],
+            'student_id_number' => ['nullable', 'string', 'max:50'],
+            'major'             => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->sendError('Validation failed', $validator->errors(), 422);
         }
 
-        return $this->sendResponse([
-            'token'      => $token,
-            'token_type' => 'Bearer',
-            'user'       => $user,
-        ], 'Logged in successfully.');
+        if (! filled(config('services.google.client_id'))) {
+            return $this->sendError('Google Sign-In is not configured on the server.', [], 503);
+        }
+
+        try {
+            $claims = $verifier->verify((string) $request->id_token);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->sendError('Unable to verify Google account right now. Please try again.', [], 502);
+        }
+
+        if ($claims === null) {
+            return $this->sendError('Invalid or expired Google account token.', [], 401);
+        }
+
+        $googleId = $claims['sub'];
+        $email = $claims['email'];
+        $googleName = $claims['name'];
+
+        $user = User::where('google_id', $googleId)->first()
+            ?? User::where('email', $email)->first();
+
+        if ($user) {
+            if ($user->role === 'admin') {
+                return $this->sendError('Administrator accounts cannot sign in with Google.', [], 403);
+            }
+
+            if ($user->status !== 'active') {
+                return $this->sendError('Your account is currently inactive or pending approval. Please contact administration.', [], 403);
+            }
+
+            if ($user->google_id && $user->google_id !== $googleId) {
+                return $this->sendError('This email is already linked to another Google account.', [], 409);
+            }
+
+            $updates = [];
+            if (! $user->google_id) {
+                $updates['google_id'] = $googleId;
+            }
+            if (! $user->email_verified_at) {
+                $updates['email_verified_at'] = now();
+            }
+            if ($updates !== []) {
+                $user->update($updates);
+            }
+
+            return $this->issueTokenResponse($user, $request->device_name, 'Logged in successfully.');
+        }
+
+        $role = $request->input('role');
+        if (! in_array($role, ['student', 'company'], true)) {
+            return $this->sendResponse([
+                'needs_registration' => true,
+                'google_profile'     => [
+                    'email' => $email,
+                    'name'  => $googleName,
+                ],
+                'token'              => null,
+                'token_type'         => 'Bearer',
+                'user'               => null,
+            ], 'Please choose your role to complete Google registration.');
+        }
+
+        $displayName = trim((string) ($request->input('company_name') ?: $request->input('name') ?: $googleName));
+        if ($role === 'company' && ! filled($request->input('company_name')) && ! filled($request->input('name'))) {
+            return $this->sendError('Company name is required.', [
+                'name' => ['Company name is required.'],
+            ], 422);
+        }
+
+        $newUser = $this->createApiRoleUserAndProfile([
+            'role'              => $role,
+            'name'              => $displayName,
+            'contact_person'    => $request->input('contact_person') ?: $googleName,
+            'email'             => $email,
+            'password'          => null,
+            'google_id'         => $googleId,
+            'email_verified_at' => now(),
+            'phone'             => $request->input('phone'),
+            'company_name'      => $request->input('company_name') ?: $displayName,
+            'industry'          => $request->input('industry'),
+            'student_id_number' => $request->input('student_id_number'),
+            'major'             => $request->input('major'),
+        ]);
+
+        return $this->issueTokenResponse($newUser, $request->device_name, 'Account registered successfully.', 201);
     }
 
     /**
@@ -100,34 +208,58 @@ class AuthApiController extends BaseApiController
             return $this->sendError('Registration validation failed', $validator->errors(), 422);
         }
 
-        $role = $request->role;
-        $contactPerson = filled($request->contact_person)
-            ? trim($request->contact_person)
-            : $request->name;
+        $user = $this->createApiRoleUserAndProfile([
+            'role'              => $request->role,
+            'name'              => $request->name,
+            'contact_person'    => $request->contact_person,
+            'email'             => $request->email,
+            'password'          => Hash::make($request->password),
+            'phone'             => $request->phone,
+            'company_name'      => $request->company_name,
+            'industry'          => $request->industry,
+            'student_id_number' => $request->student_id_number,
+            'major'             => $request->major,
+        ]);
 
-        $user = DB::transaction(function () use ($request, $role, $contactPerson) {
+        return $this->issueTokenResponse($user, $request->device_name, 'Account registered successfully.', 201);
+    }
+
+    /**
+     * Provision a student/company user with its role profile and admin notification.
+     */
+    protected function createApiRoleUserAndProfile(array $attributes): User
+    {
+        $role = $attributes['role'];
+        $name = trim((string) $attributes['name']);
+        $contactPerson = filled($attributes['contact_person'] ?? null)
+            ? trim((string) $attributes['contact_person'])
+            : $name;
+
+        return DB::transaction(function () use ($attributes, $role, $name, $contactPerson) {
             $newUser = User::create([
-                'name'     => $request->name,
-                'email'    => $request->email,
-                'password' => Hash::make($request->password),
-                'role'     => $role,
-                'status'   => 'active',
+                'name'              => $name,
+                'email'             => strtolower(trim((string) $attributes['email'])),
+                'password'          => $attributes['password'] ?? null,
+                'google_id'         => $attributes['google_id'] ?? null,
+                'email_verified_at' => $attributes['email_verified_at'] ?? null,
+                'role'              => $role,
+                'status'            => 'active',
             ]);
 
             if ($role === 'student') {
                 StudentProfile::create([
                     'user_id'           => $newUser->id,
-                    'student_id_number' => $request->student_id_number,
-                    'major'             => $request->major,
-                    'phone'             => $request->phone,
+                    'student_id_number' => $attributes['student_id_number'] ?? null,
+                    'major'             => $attributes['major'] ?? null,
+                    'phone'             => $attributes['phone'] ?? null,
                 ]);
             } else {
                 CompanyProfile::create([
                     'user_id'             => $newUser->id,
-                    'company_name'        => $request->company_name ?: $request->name,
+                    'company_name'        => $attributes['company_name'] ?: $name,
                     'contact_person'      => $contactPerson,
-                    'contact_phone'       => $request->phone,
-                    'industry'            => $request->industry,
+                    'contact_phone'       => $attributes['phone'] ?? null,
+                    'industry'            => $attributes['industry'] ?? null,
                     'verification_status' => 'pending',
                 ]);
 
@@ -146,9 +278,14 @@ class AuthApiController extends BaseApiController
 
             return $newUser;
         });
+    }
 
-        $deviceName = $request->device_name ?: 'Android Device';
-        $token = $user->createToken($deviceName)->plainTextToken;
+    /**
+     * Issue a Sanctum Bearer token response with role profile loaded.
+     */
+    protected function issueTokenResponse(User $user, ?string $deviceName, string $message, int $status = 200): JsonResponse
+    {
+        $token = $user->createToken($deviceName ?: 'Android Device')->plainTextToken;
 
         if ($user->isStudent()) {
             $user->load('studentProfile');
@@ -157,10 +294,11 @@ class AuthApiController extends BaseApiController
         }
 
         return $this->sendResponse([
-            'token'      => $token,
-            'token_type' => 'Bearer',
-            'user'       => $user,
-        ], 'Account registered successfully.', 201);
+            'needs_registration' => false,
+            'token'              => $token,
+            'token_type'         => 'Bearer',
+            'user'               => $user,
+        ], $message, $status);
     }
 
     /**
@@ -258,22 +396,25 @@ class AuthApiController extends BaseApiController
     }
 
     /**
-     * Update the authenticated user's password.
+     * Update the authenticated user's password (supporting Google-only accounts without a local password).
      */
     public function updatePassword(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $hasPassword = $user->hasPassword();
+
         $validator = Validator::make($request->all(), [
-            'current_password' => ['required', 'string'],
-            'password'         => ['required', 'string', 'min:8', 'confirmed'],
+            'current_password' => $hasPassword ? ['required', 'string'] : ['nullable', 'string'],
+            'password'         => $hasPassword
+                ? ['required', 'string', 'min:8', 'confirmed', 'different:current_password']
+                : ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         if ($validator->fails()) {
             return $this->sendError('Password validation failed', $validator->errors(), 422);
         }
 
-        $user = $request->user();
-
-        if (!Hash::check($request->current_password, $user->password)) {
+        if ($hasPassword && ! Hash::check($request->current_password, $user->password)) {
             return $this->sendError('Current password does not match our records.', [
                 'current_password' => ['Current password is incorrect.']
             ], 422);

@@ -362,19 +362,7 @@ class StudentDashboardController extends Controller
      */
     public function updatePassword(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
-        ], [
-            'current_password.current_password' => 'The current password you entered is incorrect.',
-            'password.different' => 'The new password must be different from your current password.',
-            'password.confirmed' => 'The password confirmation does not match.',
-            'password.min' => 'The new password must be at least 8 characters long.',
-        ]);
-
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
-        ]);
+        $this->updateAccountPassword($request);
 
         return redirect()->route('student.profile', ['tab' => 'security'])
             ->with('success', 'Your password has been changed successfully.');

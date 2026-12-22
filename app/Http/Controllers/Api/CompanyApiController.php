@@ -242,7 +242,11 @@ class CompanyApiController extends BaseApiController
             $userUpdates['name'] = $data['company_name'];
         }
         if ($request->filled('email')) {
-            $userUpdates['email'] = strtolower(trim((string) $request->input('email')));
+            $normalizedEmail = strtolower(trim((string) $request->input('email')));
+            if ($normalizedEmail !== strtolower((string) $request->user()->email)) {
+                $userUpdates['google_id'] = null;
+            }
+            $userUpdates['email'] = $normalizedEmail;
         }
         if (!empty($userUpdates)) {
             $request->user()->update($userUpdates);

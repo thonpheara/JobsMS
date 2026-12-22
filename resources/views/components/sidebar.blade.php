@@ -265,11 +265,42 @@
                 <i class="fa-solid fa-users-gear w-4.5 h-4.5"></i>
                 Users
             </a>
-            <a href="{{ route('admin.reports.index') }}" 
-               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.reports.*') ? $activeClass : $inactiveClass }}">
-                <i class="fa-solid fa-file-invoice w-4.5 h-4.5"></i>
-                Reports
-            </a>
+            <!-- Admin Reports Dropdown -->
+            <div x-data="{ open: {{ request()->routeIs('admin.reports.*') ? 'true' : 'false' }} }" class="space-y-1">
+                <button type="button"
+                        @click="open = !open"
+                        class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm cursor-pointer {{ request()->routeIs('admin.reports.*') ? $activeClass : $inactiveClass }}">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-file-invoice w-4.5 h-4.5"></i>
+                        <span>Reports</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" :class="open ? 'rotate-180' : ''"></i>
+                </button>
+
+                <div x-show="open"
+                     x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 -translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="pl-4 space-y-1"
+                     style="{{ request()->routeIs('admin.reports.*') ? '' : 'display: none;' }}">
+                    <a href="{{ route('admin.reports.index') }}"
+                       class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all {{ request()->routeIs('admin.reports.index') || request()->routeIs('admin.reports.print') || request()->routeIs('admin.reports.exportCsv') ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium' }}">
+                        <i class="fa-solid fa-chart-pie w-3.5 h-3.5"></i>
+                        <span>Placement Report</span>
+                    </a>
+                    <a href="{{ route('admin.reports.jobs') }}"
+                       class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all {{ request()->routeIs('admin.reports.jobs*') ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium' }}">
+                        <i class="fa-solid fa-briefcase w-3.5 h-3.5"></i>
+                        <span>Job Posts Report</span>
+                    </a>
+                    <a href="{{ route('admin.reports.users') }}"
+                       class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all {{ request()->routeIs('admin.reports.users*') ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium' }}">
+                        <i class="fa-solid fa-users w-3.5 h-3.5"></i>
+                        <span>Users Report</span>
+                    </a>
+                </div>
+            </div>
             <a href="{{ route('admin.backups.index') }}" 
                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm {{ request()->routeIs('admin.backups.*') ? $activeClass : $inactiveClass }}">
                 <i class="fa-solid fa-database w-4.5 h-4.5"></i>

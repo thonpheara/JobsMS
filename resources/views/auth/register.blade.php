@@ -258,6 +258,8 @@
                     </button>
                 </div>
 
+                <x-google-auth-button alpine-href="'{{ route('auth.google.redirect') }}?role=' + role" />
+
                 <!-- Login Link -->
                 <p class="pt-2 text-center text-xs text-slate-500">
                     Already have an account?

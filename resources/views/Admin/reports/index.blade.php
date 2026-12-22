@@ -55,6 +55,9 @@
                 <div>
                     <span class="text-xs font-semibold text-gray-500">Accepted Placements</span>
                     <div class="text-xl font-black text-[#059669] mt-0.5">{{ number_format($stats['total_accepted']) }}</div>
+                    <div class="text-[11px] font-medium text-emerald-700/80 mt-0.5">
+                        {{ number_format($stats['unique_students_placed']) }} unique {{ Str::plural('student', $stats['unique_students_placed']) }}
+                    </div>
                 </div>
             </a>
 
@@ -66,6 +69,9 @@
                 <div>
                     <span class="text-xs font-semibold text-gray-500">Placement Success Rate</span>
                     <div class="text-xl font-black text-[#111827] mt-0.5">{{ $stats['placement_rate'] }}%</div>
+                    <div class="text-[11px] font-medium text-gray-400 mt-0.5">
+                        {{ $status === 'all' ? 'Excl. withdrawn' : 'Filtered status' }}
+                    </div>
                 </div>
             </div>
 
@@ -82,10 +88,12 @@
         </div>
 
         <!-- Unified Modern Table Card (Filter Toolbar + Data Table) -->
-        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-xs overflow-hidden">
+        <div class="bg-white rounded-3xl border border-[#E5E7EB] shadow-xs overflow-visible">
             <!-- Integrated Filter & Search Toolbar -->
-            <div class="p-4 sm:px-6 border-b border-gray-100">
-                <form action="{{ route('admin.reports.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
+            <div class="p-4 sm:px-6 border-b border-gray-100 rounded-t-3xl">
+                <form action="{{ route('admin.reports.index') }}" method="GET" class="space-y-2.5">
+                    <!-- Row 1: All Filter Dropdowns & Date Range -->
+                    <div class="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
                     <!-- Status Filter Dropdown -->
                     <div class="relative"
                          x-data="{
@@ -115,7 +123,7 @@
                         <input type="hidden" name="status" :value="statusVal">
                         <button type="button"
                                 @click="open = !open"
-                                class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer">
+                                class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer whitespace-nowrap">
                             <span class="flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full shrink-0" :class="currentOption.dot"></span>
                                 <span x-text="currentOption.label"></span>
@@ -143,6 +151,56 @@
                         </div>
                     </div>
 
+                    <!-- Opportunity Type Filter Dropdown -->
+                    <div class="relative"
+                         x-data="{
+                             open: false,
+                             typeVal: '{{ $opportunityType }}',
+                             options: [
+                                 { value: 'all', label: 'All Types' },
+                                 { value: 'internship', label: 'Internships' },
+                                 { value: 'job', label: 'Career Jobs (All)' },
+                                 { value: 'full_time', label: 'Full-Time' },
+                                 { value: 'part_time', label: 'Part-Time' },
+                                 { value: 'contract', label: 'Contract' }
+                             ],
+                             get currentLabel() {
+                                 return (this.options.find(o => o.value === this.typeVal) || this.options[0]).label;
+                             },
+                             select(val) {
+                                 this.typeVal = val;
+                                 this.open = false;
+                                 $nextTick(() => $el.closest('form').submit());
+                             }
+                         }">
+                        <input type="hidden" name="opportunity_type" :value="typeVal">
+                        <button type="button"
+                                @click="open = !open"
+                                class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer whitespace-nowrap">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-briefcase text-[11px] text-gray-400"></i>
+                                <span x-text="currentLabel"></span>
+                            </span>
+                            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                        </button>
+                        <div x-show="open"
+                             x-cloak
+                             @click.outside="open = false"
+                             @keydown.escape.window="open = false"
+                             class="absolute left-0 top-full z-40 mt-1.5 w-44 rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                             style="display: none;">
+                            <template x-for="item in options" :key="item.value">
+                                <button type="button"
+                                        @click="select(item.value)"
+                                        class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                        :class="typeVal === item.value ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                    <span x-text="item.label"></span>
+                                    <i x-show="typeVal === item.value" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
                     <!-- Company Filter Dropdown -->
                     @if($companies->isNotEmpty())
                         <div class="relative"
@@ -162,7 +220,7 @@
                             <input type="hidden" name="company" :value="compVal">
                             <button type="button"
                                     @click="open = !open"
-                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[180px]">
+                                    class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[145px]">
                                 <span class="flex items-center gap-2 truncate">
                                     <i class="fa-solid fa-building text-[11px] text-gray-400 shrink-0"></i>
                                     <span class="truncate" x-text="currentLabel"></span>
@@ -213,7 +271,7 @@
                             <input type="hidden" name="department" :value="deptVal">
                             <button type="button"
                                     @click="open = !open"
-                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[180px]">
+                                    class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[145px]">
                                 <span class="flex items-center gap-2 truncate">
                                     <i class="fa-solid fa-building-columns text-[11px] text-gray-400 shrink-0"></i>
                                     <span class="truncate" x-text="currentLabel"></span>
@@ -246,6 +304,108 @@
                         </div>
                     @endif
 
+                    <!-- Major Filter Dropdown -->
+                    @if($majors->isNotEmpty())
+                        <div class="relative"
+                             x-data="{
+                                 open: false,
+                                 majorVal: '{{ addslashes($major) }}',
+                                 get currentLabel() {
+                                     return this.majorVal === 'all' ? 'All Majors' : this.majorVal;
+                                 },
+                                 select(val) {
+                                     this.majorVal = val;
+                                     this.open = false;
+                                     $nextTick(() => $el.closest('form').submit());
+                                 }
+                             }">
+                            <input type="hidden" name="major" :value="majorVal">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer max-w-[145px]">
+                                <span class="flex items-center gap-2 truncate">
+                                    <i class="fa-solid fa-graduation-cap text-[11px] text-gray-400 shrink-0"></i>
+                                    <span class="truncate" x-text="currentLabel"></span>
+                                </span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 shrink-0 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                            </button>
+                            <div x-show="open"
+                                 x-cloak
+                                 @click.outside="open = false"
+                                 @keydown.escape.window="open = false"
+                                 class="absolute left-0 top-full z-40 mt-1.5 w-56 max-h-60 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                                 style="display: none;">
+                                <button type="button"
+                                        @click="select('all')"
+                                        class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                        :class="majorVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                    <span>All Majors</span>
+                                    <i x-show="majorVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                </button>
+                                @foreach($majors as $maj)
+                                    <button type="button"
+                                            @click="select('{{ addslashes($maj) }}')"
+                                            class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                            :class="majorVal === '{{ addslashes($maj) }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                        <span class="truncate">{{ $maj }}</span>
+                                        <i x-show="majorVal === '{{ addslashes($maj) }}'" class="fa-solid fa-check text-[10px] text-[#059669] shrink-0"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <!-- Cohort Graduation Year Dropdown -->
+                    @if($cohorts->isNotEmpty())
+                        <div class="relative"
+                             x-data="{
+                                 open: false,
+                                 cohortVal: '{{ $cohort }}',
+                                 get currentLabel() {
+                                     return this.cohortVal === 'all' ? 'All Cohorts' : 'Cohort ' + this.cohortVal;
+                                 },
+                                 select(val) {
+                                     this.cohortVal = val;
+                                     this.open = false;
+                                     $nextTick(() => $el.closest('form').submit());
+                                 }
+                             }">
+                            <input type="hidden" name="cohort" :value="cohortVal">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer whitespace-nowrap">
+                                <span class="flex items-center gap-2">
+                                    <i class="fa-solid fa-users text-[11px] text-gray-400"></i>
+                                    <span x-text="currentLabel"></span>
+                                </span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform duration-200" :class="open ? 'rotate-180 text-[#059669]' : ''"></i>
+                            </button>
+                            <div x-show="open"
+                                 x-cloak
+                                 @click.outside="open = false"
+                                 @keydown.escape.window="open = false"
+                                 class="absolute left-0 top-full z-40 mt-1.5 w-40 max-h-48 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+                                 style="display: none;">
+                                <button type="button"
+                                        @click="select('all')"
+                                        class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                        :class="cohortVal === 'all' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                    <span>All Cohorts</span>
+                                    <i x-show="cohortVal === 'all'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                </button>
+                                @foreach($cohorts as $coh)
+                                    <button type="button"
+                                            @click="select('{{ $coh }}')"
+                                            class="w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all cursor-pointer text-left"
+                                            :class="cohortVal === '{{ $coh }}' ? 'bg-emerald-50 text-[#065F46] font-bold' : 'text-gray-700 hover:bg-slate-50 font-medium'">
+                                        <span>Cohort {{ $coh }}</span>
+                                        <i x-show="cohortVal === '{{ $coh }}'" class="fa-solid fa-check text-[10px] text-[#059669]"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                     <!-- Year Filter Dropdown -->
                     @if($years->isNotEmpty())
                         <div class="relative"
@@ -264,7 +424,7 @@
                             <input type="hidden" name="year" :value="yearVal">
                             <button type="button"
                                     @click="open = !open"
-                                    class="h-9 inline-flex items-center justify-between gap-2 pl-3 pr-2.5 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer">
+                                    class="h-9 inline-flex items-center justify-between gap-1.5 pl-2.5 pr-2 text-xs rounded-xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] font-semibold text-gray-700 transition-all cursor-pointer whitespace-nowrap">
                                 <span class="flex items-center gap-2">
                                     <i class="fa-regular fa-calendar text-[11px] text-gray-400"></i>
                                     <span x-text="currentLabel"></span>
@@ -297,32 +457,42 @@
                         </div>
                     @endif
 
-                    <!-- Sleek Integrated Search Input -->
-                    <div class="relative flex-1 min-w-[200px] flex items-center">
-                        <span class="absolute left-3 text-slate-400 pointer-events-none">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                        </span>
-                        <input type="text"
-                               name="search"
-                               value="{{ $search }}"
-                               placeholder="Search student, email, ID, company..."
-                               class="w-full h-9 pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} text-xs bg-slate-50/80 border border-slate-200/80 rounded-xl focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-hidden text-slate-800 placeholder-slate-400 transition-all">
-                        @if(!empty($search))
-                            <a href="{{ route('admin.reports.index', ['status' => $status, 'department' => $department, 'company' => $company, 'year' => $year]) }}"
-                               title="Clear search"
-                               class="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
-                                <i class="fa-solid fa-xmark text-[10px]"></i>
+                    <!-- Date Range Pickers -->
+                    <div class="flex items-center gap-1.5">
+                        <x-date-picker name="date_from" :value="$dateFrom" placeholder="From Date" />
+                        <span class="text-slate-400 text-xs">–</span>
+                        <x-date-picker name="date_to" :value="$dateTo" placeholder="To Date" />
+                    </div>
+                    </div>
+
+                    <!-- Row 2: Search Input & Reset Button -->
+                    <div class="flex items-center gap-2.5">
+                        <div class="relative flex-1 flex items-center">
+                            <span class="absolute left-3 text-slate-400 pointer-events-none">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text"
+                                   name="search"
+                                   value="{{ $search }}"
+                                   placeholder="Search student, email, ID, company..."
+                                   class="w-full h-9 pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} text-xs bg-slate-50/80 border border-slate-200/80 rounded-xl focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 focus:outline-hidden text-slate-800 placeholder-slate-400 transition-all">
+                            @if(!empty($search))
+                                <a href="{{ route('admin.reports.index', request()->except('search', 'page')) }}"
+                                   title="Clear search"
+                                   class="absolute right-2.5 w-5 h-5 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
+                                    <i class="fa-solid fa-xmark text-[10px]"></i>
+                                </a>
+                            @endif
+                        </div>
+
+                        @if($status !== 'all' || $opportunityType !== 'all' || $department !== 'all' || $major !== 'all' || $cohort !== 'all' || $company !== 'all' || $year !== 'all' || $dateFrom !== '' || $dateTo !== '' || !empty($search))
+                            <a href="{{ route('admin.reports.index') }}"
+                               class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0">
+                                <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                                <span>Reset</span>
                             </a>
                         @endif
                     </div>
-
-                    @if($status !== 'all' || $department !== 'all' || $company !== 'all' || $year !== 'all' || !empty($search))
-                        <a href="{{ route('admin.reports.index') }}"
-                           class="h-9 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
-                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
-                            <span>Reset</span>
-                        </a>
-                    @endif
                 </form>
             </div>
 

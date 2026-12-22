@@ -3,6 +3,8 @@
     'value' => '',
     'options' => [],
     'placeholder' => 'Select an option',
+    'autoSubmit' => false,
+    'compact' => false,
 ])
 
 <div class="relative"
@@ -10,6 +12,7 @@
          open: false,
          val: @js((string) $value),
          options: @js($options),
+         autoSubmit: @js((bool) $autoSubmit),
          get currentOption() {
              return this.options.find(o => String(o.value) === String(this.val))
                  || this.options[0]
@@ -18,6 +21,9 @@
          select(nextVal) {
              this.val = String(nextVal);
              this.open = false;
+             if (this.autoSubmit) {
+                 this.$nextTick(() => this.$el.closest('form')?.submit());
+             }
          }
      }">
     <input type="hidden" name="{{ $name }}" :value="val">
@@ -25,7 +31,7 @@
     <button type="button"
             @click="open = !open"
             :aria-expanded="open.toString()"
-            class="w-full h-9.5 px-3 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200 hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] text-xs font-semibold text-slate-800 flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs">
+            class="{{ $compact ? 'h-9 pl-2.5 pr-2 gap-1.5 max-w-[155px] whitespace-nowrap bg-slate-50/80 border-slate-200/80 text-gray-700' : 'w-full h-9.5 px-3 gap-2 bg-slate-50/90 border-slate-200 text-slate-800 shadow-2xs' }} rounded-xl hover:bg-white border hover:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] text-xs font-semibold flex items-center justify-between transition-all cursor-pointer">
         <span class="flex items-center gap-2 min-w-0">
             <template x-if="currentOption.dot">
                 <span class="w-2 h-2 rounded-full shrink-0" :class="currentOption.dot"></span>
@@ -49,7 +55,7 @@
          x-transition:leave="transition ease-in duration-100"
          x-transition:leave-start="opacity-100 scale-100 translate-y-0"
          x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
-         class="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-64 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
+         class="absolute left-0 top-full z-40 mt-1.5 min-w-full w-48 max-h-64 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-1.5 space-y-0.5"
          style="display: none;">
         <template x-for="item in options" :key="item.value">
             <button type="button"

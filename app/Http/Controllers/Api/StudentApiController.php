@@ -348,18 +348,64 @@ class StudentApiController extends BaseApiController
             });
         }
 
-        // 11. Sort: 'newest' | 'deadline' | 'stipend' / 'salary_high' | 'salary_low'
-        $sort = $request->input('sort', 'newest');
-        match ($sort) {
-            'deadline'    => $query->orderBy('deadline', 'asc'),
-            'stipend',
-            'salary_high' => $query->orderByRaw('COALESCE(salary_max, stipend, 0) DESC')->orderBy('created_at', 'desc'),
-            'salary_low'  => $query->orderByRaw('COALESCE(stipend, salary_max, 0) ASC')->orderBy('created_at', 'desc'),
-            default       => $query->latest(),
-        };
-
+        // 11. Sort: 'recommended' (default) | 'newest' | 'deadline' | 'stipend' / 'salary_high' | 'salary_low'
+        $sort = $request->input('sort', 'recommended');
         $perPage = min((int) ($request->input('per_page') ?: 15), 50);
-        $posts = $query->paginate($perPage);
+        $hasProfilePreferences = $student ? $student->hasProfilePreferences() : false;
+
+        if ($sort === 'recommended' && $hasProfilePreferences) {
+            $allPosts = $query->latest()->get()->map(function ($post) use ($student) {
+                $match = $student->evaluateJobMatch($post);
+                $post->match_score     = $match['score'];
+                $post->matched_skills  = $match['matched_skills'];
+                $post->is_major_match  = $match['is_major_match'];
+                $post->has_smart_match = $match['has_smart_match'];
+                return $post;
+            })->sort(function ($a, $b) {
+                if ($a->match_score !== $b->match_score) {
+                    return $b->match_score <=> $a->match_score;
+                }
+                return $b->created_at <=> $a->created_at;
+            })->values();
+
+            $currentPage = max(1, (int) $request->input('page', 1));
+            $posts = new \Illuminate\Pagination\LengthAwarePaginator(
+                $allPosts->forPage($currentPage, $perPage)->values(),
+                $allPosts->count(),
+                $perPage,
+                $currentPage,
+                [
+                    'path'  => $request->url(),
+                    'query' => $request->query(),
+                ]
+            );
+        } else {
+            match ($sort) {
+                'deadline'    => $query->orderBy('deadline', 'asc'),
+                'stipend',
+                'salary_high' => $query->orderByRaw('COALESCE(salary_max, stipend, 0) DESC')->orderBy('created_at', 'desc'),
+                'salary_low'  => $query->orderByRaw('COALESCE(stipend, salary_max, 0) ASC')->orderBy('created_at', 'desc'),
+                default       => $query->latest(),
+            };
+
+            $posts = $query->paginate($perPage);
+
+            $posts->getCollection()->transform(function ($post) use ($student, $hasProfilePreferences) {
+                if ($hasProfilePreferences && $student) {
+                    $match = $student->evaluateJobMatch($post);
+                    $post->match_score     = $match['score'];
+                    $post->matched_skills  = $match['matched_skills'];
+                    $post->is_major_match  = $match['is_major_match'];
+                    $post->has_smart_match = $match['has_smart_match'];
+                } else {
+                    $post->match_score     = 0;
+                    $post->matched_skills  = [];
+                    $post->is_major_match  = false;
+                    $post->has_smart_match = false;
+                }
+                return $post;
+            });
+        }
 
         // Append has_applied and is_bookmarked flags for mobile UI
         if ($student) {
